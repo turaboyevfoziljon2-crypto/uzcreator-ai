@@ -4,40 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#07131d" />
-  <title>UzCreator AI — Studio v5</title>
+  <title>UzCreator AI — Studio v6</title>
   <style>
     :root {
       --bg: #07131d;
       --bg-2: #0c2233;
       --glass: rgba(14, 35, 52, 0.56);
-      --glass-2: rgba(23, 56, 82, 0.66);
+      --glass-2: rgba(23, 56, 82, 0.68);
       --border: rgba(186, 230, 253, 0.22);
       --text: #f0f9ff;
       --muted: #9ec0d4;
       --accent: #0ea5e9;
       --gold: #f59e0b;
-      --ok: #10b981;
       --err: #ef4444;
       --radius: 18px;
-      --banner-lift: 78px;
+      --banner-lift: 80px;
     }
-
-    /* 4 ta mavzu (2 tadan ko‘p) */
-    body[data-theme="aurora"] {
-      --bg: #091224; --bg-2: #132342; --glass: rgba(20, 36, 68, 0.55); --glass-2: rgba(34, 58, 102, 0.68);
-      --accent: #38bdf8; --gold: #fbbf24;
-    }
-    body[data-theme="cyber"] {
-      --bg: #051618; --bg-2: #0b2b2e; --glass: rgba(10, 42, 46, 0.56); --glass-2: rgba(16, 64, 70, 0.68);
-      --accent: #2dd4bf; --gold: #f59e0b;
-    }
-    body[data-theme="obsidian"] {
-      --bg: #090b10; --bg-2: #141824; --glass: rgba(24, 28, 40, 0.62); --glass-2: rgba(38, 44, 62, 0.72);
-      --accent: #818cf8; --gold: #f59e0b;
-    }
+    body[data-theme="aurora"] { --bg:#091224; --bg-2:#132342; --glass:rgba(20,36,68,0.55); --glass-2:rgba(34,58,102,0.68); --accent:#38bdf8; --gold:#fbbf24; }
+    body[data-theme="cyber"]  { --bg:#051618; --bg-2:#0b2b2e; --glass:rgba(10,42,46,0.56); --glass-2:rgba(16,64,70,0.68); --accent:#2dd4bf; --gold:#f59e0b; }
+    body[data-theme="obsidian"]{ --bg:#090b10; --bg-2:#141824; --glass:rgba(24,28,40,0.62); --glass-2:rgba(38,44,62,0.72); --accent:#818cf8; --gold:#f59e0b; }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
     html, body {
       margin: 0; height: 100dvh; color: var(--text);
       font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -47,8 +34,6 @@
         linear-gradient(160deg, var(--bg), var(--bg-2));
       overscroll-behavior-y: contain;
     }
-
-    /* MT Manager uslubidagi Login Gate */
     .auth-screen {
       position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px;
       background: radial-gradient(circle at 50% 15%, rgba(14,165,233,0.22), rgba(5,12,20,0.92));
@@ -58,19 +43,8 @@
     .auth-card {
       width: 100%; max-width: 410px; border-radius: 22px; padding: 20px;
       background: var(--glass-2); border: 1px solid var(--border);
-      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
     }
-    .auth-badge {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
-      color: var(--gold); background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35);
-      padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
-    }
-
-    .app {
-      display: flex; flex-direction: column; height: 100dvh; max-width: 960px; margin: 0 auto;
-      padding-bottom: var(--banner-lift);
-    }
-
+    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 960px; margin: 0 auto; padding-bottom: var(--banner-lift); }
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 10px 14px; background: var(--glass); backdrop-filter: blur(18px);
@@ -90,7 +64,6 @@
       color: var(--gold); background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.32);
       padding: 1px 7px; border-radius: 999px; font-weight: 700;
     }
-
     .actions { display: flex; gap: 5px; }
     .btn {
       background: var(--glass-2); color: var(--text); border: 1px solid var(--border);
@@ -98,7 +71,6 @@
     }
     .btn.primary { background: linear-gradient(135deg, var(--gold), #d97706); color: #07131d; border: none; font-weight: 800; }
     .btn.danger { background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.5); color: #fecaca; }
-
     .tabs {
       display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto; flex-shrink: 0;
       background: rgba(10, 26, 40, 0.45); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
@@ -108,23 +80,23 @@
       padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
     }
     .tab.active { background: linear-gradient(135deg, var(--accent), #0284c7); color: #fff; border-color: transparent; }
-
     .panel {
       display: none; margin: 8px 14px 0; padding: 11px 13px; border-radius: var(--radius);
       background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--border); flex-shrink: 0;
+      max-height: 44dvh; overflow-y: auto;
     }
     .panel.show { display: block; }
-    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip {
       background: var(--glass-2); border: 1px solid var(--border); color: var(--text);
       padding: 5px 9px; border-radius: 10px; font-size: 11.5px; cursor: pointer;
     }
-
-    canvas#videoCanvas {
-      width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin-top: 8px;
-      border: 1px solid var(--border); background: #040c13;
+    .plugin-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 9px; border-radius: 10px; background: var(--glass-2); border: 1px solid var(--border); margin-top: 6px;
+      font-size: 12px;
     }
-
+    canvas#videoCanvas { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: #040c13; }
     .chat { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
     .msg {
       max-width: 90%; padding: 11px 13px; border-radius: var(--radius);
@@ -134,13 +106,11 @@
     .msg.ai { align-self: flex-start; background: var(--glass); border: 1px solid var(--border); }
     .msg.err { border-color: rgba(239,68,68,0.6); background: rgba(127,29,29,0.45); }
     .meta { font-size: 10.5px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
-
     .typing { display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px; }
     .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: b 1.2s infinite ease-in-out; }
     .typing i:nth-child(2) { animation-delay: .18s; background: var(--accent); }
     .typing i:nth-child(3) { animation-delay: .36s; background: #bae6fd; }
     @keyframes b { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-6px);opacity:1} }
-
     .composer-wrap {
       flex-shrink: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
       background: var(--glass); backdrop-filter: blur(18px); border-top: 1px solid var(--border);
@@ -152,7 +122,6 @@
       border: 1px solid var(--border); background: var(--glass-2); color: var(--text);
       padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none;
     }
-
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px);
       display: none; place-items: center; padding: 16px; z-index: 80;
@@ -164,7 +133,7 @@
     }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select, .field textarea {
+    .field input, .field textarea {
       width: 100%; padding: 9px 11px; border-radius: 11px;
       border: 1px solid var(--border); background: var(--glass); color: var(--text);
     }
@@ -172,22 +141,14 @@
   </style>
 </head>
 <body data-theme="studio">
-  <!-- MT Manager uslubidagi Login Gate -->
   <section class="auth-screen" id="authScreen">
     <div class="auth-card">
-      <div class="auth-badge">MT MANAGER AUTH · UZCREATOR AI</div>
-      <h2 style="margin:0 0 6px;font-size:19px">Tizimga kirish</h2>
-      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">Lokal sessiya, shaxsiy 100k token kvotasi va pluginlar.</p>
-      <div class="field">
-        <label>Login / Nickname</label>
-        <input id="loginUser" placeholder="masalan: foziljon_dev" />
-      </div>
-      <div class="field">
-        <label>PIN / Parol (kamida 4 belgi)</label>
-        <input id="loginPin" type="password" placeholder="••••" />
-      </div>
+      <h2 style="margin:0 0 6px;font-size:19px">MT Manager Auth</h2>
+      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">Lokal sessiya va shaxsiy 100k token kvotasi.</p>
+      <div class="field"><label>Login / Nickname</label><input id="loginUser" placeholder="F1_UZZ" /></div>
+      <div class="field"><label>PIN / Parol (4+ belgi)</label><input id="loginPin" type="password" placeholder="••••" /></div>
       <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="btn primary" style="flex:1" id="loginSubmit">Kirish / Ro‘yxat</button>
+        <button class="btn primary" style="flex:1" id="loginSubmit">Kirish</button>
         <button class="btn" id="guestBtn">Mehmon</button>
       </div>
     </div>
@@ -200,9 +161,9 @@
         <div>
           <div class="brand-title" id="userTitle">UzCreator AI</div>
           <div class="brand-sub">
-            <span id="themeName">Studio</span>
+            <span id="themeName">STUDIO</span>
             <span class="pill" id="tokenBadge">0 / 100 000</span>
-            <span id="latencyBadge" style="color:var(--muted)">0ms</span>
+            <span id="latencyBadge">0ms</span>
           </div>
         </div>
       </div>
@@ -231,39 +192,42 @@
 
     <section class="panel" id="videoPanel">
       <div class="chip-row">
-        <button class="chip" id="gen30Btn">🎬 30s Video yaratish</button>
-        <button class="chip" id="dlVideoBtn">⬇ WebM yuklash</button>
-        <span id="videoStatus" style="font-size:11.5px;color:var(--muted)">3 sahna × 10s = 30s</span>
+        <button class="chip" id="gen30Btn">🎬 30s Video</button>
+        <button class="chip" id="dlVideoBtn">⬇ WebM</button>
+        <span id="videoStatus" style="font-size:11.5px;color:var(--muted)">3 sahna × 10s</span>
       </div>
       <canvas id="videoCanvas" width="960" height="540"></canvas>
     </section>
 
     <section class="panel" id="pluginPanel">
       <div class="grid2">
-        <div class="field">
-          <label>Temperature</label>
-          <input id="tempInput" type="number" min="0" max="2" step="0.1" value="0.7" />
-        </div>
-        <div class="field">
-          <label>Top-P</label>
-          <input id="topPInput" type="number" min="0.1" max="1" step="0.05" value="0.95" />
-        </div>
+        <div class="field"><label>Temperature</label><input id="tempInput" type="number" min="0" max="2" step="0.1" value="0.7" /></div>
+        <div class="field"><label>Top-P</label><input id="topPInput" type="number" min="0.1" max="1" step="0.05" value="0.95" /></div>
       </div>
       <div class="field">
-        <label>Pluginlar (JSON massivi — yoqish/tahrirlash)</label>
+        <label>Internetdan Plugin URL (.json massiv yoki {"plugins":[...]})</label>
+        <div style="display:flex;gap:6px">
+          <input id="pluginUrlInput" placeholder="https://raw.githubusercontent.com/.../plugins.json" />
+          <button class="btn primary" id="fetchPluginsBtn" type="button">Yuklash</button>
+        </div>
+      </div>
+      <div id="pluginList"></div>
+      <div class="field" style="margin-top:8px">
+        <label>JSON muharrir</label>
         <textarea id="pluginsJson" rows="3"></textarea>
       </div>
-      <button class="btn primary" id="savePluginsBtn">Pluginlarni saqlash</button>
+      <button class="btn primary" id="savePluginsBtn" type="button">Saqlash</button>
     </section>
 
     <main class="chat" id="chat"></main>
 
     <section class="composer-wrap">
       <div class="chip-row">
-        <button class="chip" id="liveBtn">🎙 Live</button>
-        <button class="chip" id="stopBtn">⏹ To‘xtat</button>
-        <button class="chip" id="ttsBtn">🔊 Ovoz: ON</button>
-        <button class="chip" id="clearBtn">Tozalash</button>
+        <button class="chip" id="liveBtn" type="button">🎙 Live</button>
+        <button class="chip" id="stopBtn" type="button">⏹ To‘xtat</button>
+        <button class="chip" id="ttsBtn" type="button">🔊 Ovoz: ON</button>
+        <button class="chip" id="clearBtn" type="button">Tozalash</button>
+        <span id="liveState" style="font-size:11px;color:var(--muted)">Tayyor</span>
       </div>
       <form class="composer-row" id="form">
         <textarea id="input" rows="1" placeholder="Xabar, IELTS essay yoki 30s video mavzusi..."></textarea>
@@ -274,32 +238,16 @@
 
   <div class="modal-backdrop" id="modal">
     <div class="modal">
-      <h3 style="margin:0 0 10px">API Gateway & 100k Token Cap</h3>
-      <div class="field">
-        <label>UzCreator AI Gateway Token (faqat shu app tan oladigan prefiks)</label>
-        <input id="gateTokenInput" placeholder="uzc_live_..." />
-      </div>
-      <div class="field">
-        <label>Gemini API Key (yoki Proxy Key)</label>
-        <input id="apiKeyInput" type="password" placeholder="AIza..." />
-      </div>
-      <div class="field">
-        <label>Custom API Endpoint (ixtiyoriy server proxy)</label>
-        <input id="endpointInput" placeholder="https://.../v1/chat/completions" />
-      </div>
+      <h3 style="margin:0 0 10px">API & 100k Token Cap</h3>
+      <div class="field"><label>Gemini API Key</label><input id="apiKeyInput" type="password" placeholder="AIza..." /></div>
+      <div class="field"><label>Custom API Endpoint (ixtiyoriy)</label><input id="endpointInput" placeholder="https://.../v1/chat/completions" /></div>
       <div class="grid2">
-        <div class="field">
-          <label>Model</label>
-          <input id="modelInput" value="gemini-3.5-flash-lite" />
-        </div>
-        <div class="field">
-          <label>Token Limit (MAX 100 000)</label>
-          <input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" />
-        </div>
+        <div class="field"><label>Model</label><input id="modelInput" value="gemini-3.5-flash-lite" /></div>
+        <div class="field"><label>Token Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px">
-        <button class="btn" id="closeModal">Bekor</button>
-        <button class="btn primary" id="saveApiBtn">Saqlash</button>
+        <button class="btn" id="closeModal" type="button">Bekor</button>
+        <button class="btn primary" id="saveApiBtn" type="button">Saqlash</button>
       </div>
     </div>
   </div>
@@ -308,28 +256,27 @@
     const TOKEN_CAP = 100000;
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const today = () => new Date().toISOString().slice(0, 10);
-
     const DEFAULT_PLUGINS = [
       { name: "ielts_coach", enabled: true, rule: "Band 7+ feedback with grammar fixes." },
       { name: "shorts_hook", enabled: true, rule: "Strong 3-second hook and pacing." }
     ];
 
-    let session = JSON.parse(localStorage.getItem("uzc_session_v5") || "null");
+    let session = JSON.parse(localStorage.getItem("uzc_session_v6") || "null");
     const authScreen = document.getElementById("authScreen");
     const userTitle = document.getElementById("userTitle");
+    const userKey = () => `uzc_state_v6_${session?.user || "guest"}`;
 
-    function userKey() { return `uzc_state_v5_${session?.user || "guest"}`; }
     function loadState() {
       const fallback = {
-        theme: "studio", gateToken: "", apiKey: "", endpoint: "",
+        theme: "studio", apiKey: "", endpoint: "", pluginUrl: "",
         model: DEFAULT_MODEL, tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
-        temperature: 0.7, topP: 0.95, voiceOn: true,
-        plugins: DEFAULT_PLUGINS, history: []
+        temperature: 0.7, topP: 0.95, voiceOn: true, plugins: DEFAULT_PLUGINS, history: []
       };
       try {
         const raw = { ...fallback, ...JSON.parse(localStorage.getItem(userKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
+        if (!Array.isArray(raw.plugins)) raw.plugins = DEFAULT_PLUGINS;
         return raw;
       } catch { return fallback; }
     }
@@ -347,6 +294,26 @@
       document.getElementById("ttsBtn").textContent = state.voiceOn ? "🔊 Ovoz: ON" : "🔇 Ovoz: OFF";
     }
 
+    function renderPluginList() {
+      const box = document.getElementById("pluginList");
+      box.innerHTML = "";
+      state.plugins.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = "plugin-item";
+        row.innerHTML = `<div><strong>${p.name}</strong><div style="color:var(--muted);font-size:11px">${p.rule || ""}</div></div>`;
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.textContent = p.enabled ? "ON" : "OFF";
+        btn.onclick = () => {
+          state.plugins[idx].enabled = !state.plugins[idx].enabled;
+          document.getElementById("pluginsJson").value = JSON.stringify(state.plugins, null, 2);
+          saveState(); renderPluginList();
+        };
+        row.appendChild(btn);
+        box.appendChild(row);
+      });
+    }
+
     function applyAuthUI() {
       if (!session) { authScreen.classList.remove("hidden"); return; }
       authScreen.classList.add("hidden");
@@ -360,18 +327,16 @@
       const u = document.getElementById("loginUser").value.trim();
       const p = document.getElementById("loginPin").value.trim();
       if (!u || p.length < 4) return alert("Login va kamida 4 belgili PIN kiriting.");
-      session = { user: u, pinHash: btoa(p), ts: Date.now() };
-      localStorage.setItem("uzc_session_v5", JSON.stringify(session));
+      session = { user: u, ts: Date.now() };
+      localStorage.setItem("uzc_session_v6", JSON.stringify(session));
       applyAuthUI();
     };
     document.getElementById("guestBtn").onclick = () => {
       session = { user: "guest", ts: Date.now() };
-      localStorage.setItem("uzc_session_v5", JSON.stringify(session));
+      localStorage.setItem("uzc_session_v6", JSON.stringify(session));
       applyAuthUI();
     };
-    document.getElementById("lockBtn").onclick = () => {
-      session = null; localStorage.removeItem("uzc_session_v5"); applyAuthUI();
-    };
+    document.getElementById("lockBtn").onclick = () => { session = null; localStorage.removeItem("uzc_session_v6"); applyAuthUI(); };
 
     const chatEl = document.getElementById("chat");
     const inputEl = document.getElementById("input");
@@ -392,35 +357,29 @@
       el.appendChild(body);
       chatEl.appendChild(el);
       chatEl.scrollTop = chatEl.scrollHeight;
-      return el;
     }
 
     function renderChat() {
       chatEl.innerHTML = "";
       if (!state.history.length) {
-        addBubble("ai", "MT Manager login faol. ⚙ API orqali Gateway token (`uzc_...`) va Gemini kalitni ulang.");
+        addBubble("ai", "Tayyor. ⚙ API orqali Gemini API Key kiriting yoki Plugin & Param bo‘limidan internetdan plugin yuklang.");
         return;
       }
       state.history.forEach(m => addBubble(m.role, m.text, m.err));
     }
 
     function activePluginsPrompt() {
-      const active = (state.plugins || []).filter(p => p.enabled);
-      return active.length ? "Active plugins: " + active.map(p => `${p.name}(${p.rule})`).join("; ") : "";
+      const active = state.plugins.filter(p => p && p.enabled && p.name);
+      return active.length ? "Active plugins: " + active.map(p => `${p.name}(${p.rule || ""})`).join("; ") : "";
     }
 
     async function sendPrompt(text, shouldSpeak = false) {
-      if (state.gateToken && !state.gateToken.startsWith("uzc_")) {
-        addBubble("ai", "Gateway token `uzc_` bilan boshlanishi kerak.", true);
-        return "";
-      }
-      const est = Math.max(150, Math.round(text.length * 4));
+      const est = Math.max(120, Math.round(text.length * 4));
       if (state.usedTokens + est > state.tokenLimit) {
         addBubble("ai", `Token limiti (${state.tokenLimit.toLocaleString()}) tugadi.`, true);
         return "";
       }
-
-      const cacheKey = `${state.model}:${text}`;
+      const cacheKey = `${state.model}:${state.temperature}:${text}`;
       state.history.push({ role: "user", text });
       addBubble("user", text);
       saveState();
@@ -443,16 +402,12 @@
 
       try {
         const sys = `Sen UzCreator AI yordamchisisan. ${activePluginsPrompt()}`;
-        let reply = "";
+        let reply = "", realTokens = 0;
 
         if (state.endpoint) {
           const res = await fetch(state.endpoint, {
             method: "POST", signal: activeController.signal,
-            headers: {
-              "Content-Type": "application/json",
-              "X-UzCreator-App": "uzcreator-ai-v5",
-              ...(state.apiKey ? { Authorization: `Bearer ${state.apiKey}` } : {})
-            },
+            headers: { "Content-Type": "application/json", ...(state.apiKey ? { Authorization: `Bearer ${state.apiKey}` } : {}) },
             body: JSON.stringify({
               model: state.model, temperature: state.temperature, top_p: state.topP,
               messages: [{ role: "system", content: sys }, { role: "user", content: text }]
@@ -461,13 +416,14 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
           reply = data?.choices?.[0]?.message?.content || data?.reply || "";
+          realTokens = Number(data?.usage?.total_tokens) || 0;
         } else {
-          if (!state.apiKey) throw new Error("API Key yoki Endpoint kiritilmagan.");
+          if (!state.apiKey) throw new Error("Gemini API Key kiritilmagan (⚙ API).");
           const res = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`,
             {
               method: "POST", signal: activeController.signal,
-              headers: { "Content-Type": "application/json", "X-UzCreator-App": "uzcreator-ai-v5" },
+              headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: sys }] },
                 generationConfig: { temperature: state.temperature, topP: state.topP },
@@ -478,13 +434,15 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
           reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "";
+          realTokens = Number(data?.usageMetadata?.totalTokenCount) || 0;
         }
 
         typing.remove();
         document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`;
         reply = reply || "Javob bo‘sh.";
         responseCache.set(cacheKey, reply);
-        state.usedTokens = Math.min(state.tokenLimit, state.usedTokens + est + reply.length * 2);
+        const added = realTokens > 0 ? realTokens : (est + reply.length * 2);
+        state.usedTokens = Math.min(state.tokenLimit, state.usedTokens + added);
         state.history.push({ role: "ai", text: reply });
         saveState();
         addBubble("ai", reply);
@@ -492,85 +450,103 @@
         return reply;
       } catch (e) {
         typing.remove();
-        const msg = e.name === "AbortError" ? "So‘rov to‘xtatildi." : (e.message || "Xato.");
-        addBubble("ai", msg, true);
+        const hint = e.name === "AbortError"
+          ? "So‘rov to‘xtatildi."
+          : (e.message === "Failed to fetch"
+            ? "Failed to fetch: internet/VPN/DNS yoki Custom Endpoint CORS ni tekshiring."
+            : (e.message || "Xato."));
+        addBubble("ai", hint, true);
         return "";
       }
     }
 
-    // Live (safe fallback)
+    // Fetch plugins from internet
+    document.getElementById("fetchPluginsBtn").onclick = async () => {
+      const url = document.getElementById("pluginUrlInput").value.trim();
+      if (!url) return alert("Plugin .json URL kiriting.");
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.plugins) ? data.plugins : null);
+        if (!list) throw new Error("JSON massiv yoki {plugins:[...]} kutilgan.");
+        const normalized = list.filter(x => x && x.name).map(x => ({
+          name: String(x.name), enabled: x.enabled !== false, rule: String(x.rule || "")
+        }));
+        state.plugins = normalized;
+        state.pluginUrl = url;
+        document.getElementById("pluginsJson").value = JSON.stringify(state.plugins, null, 2);
+        saveState(); renderPluginList();
+        addBubble("ai", `${normalized.length} ta plugin internetdan yuklandi.`);
+      } catch (e) {
+        addBubble("ai", `Plugin yuklanmadi: ${e.message}`, true);
+      }
+    };
+
+    // Live voice
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     let rec = null, liveOn = false;
+    const liveStateEl = document.getElementById("liveState");
     document.getElementById("liveBtn").onclick = () => {
-      if (!SpeechRec) {
-        addBubble("ai", "Bu WebView’da SpeechRecognition yo‘q. Ovozli klaviatura + 🔊 Ovoz: ON rejimidan foydalaning.", true);
-        return;
-      }
-      if (liveOn) { liveOn = false; rec?.stop(); return; }
-      rec = new SpeechRec(); rec.lang = "uz-UZ"; liveOn = true;
+      if (!SpeechRec) { liveStateEl.textContent = "WebView ovozsiz"; addBubble("ai", "Bu WebView SpeechRecognition qo‘llamaydi.", true); return; }
+      if (liveOn) { liveOn = false; rec?.stop(); liveStateEl.textContent = "To‘xtatildi"; return; }
+      rec = new SpeechRec(); rec.lang = "uz-UZ"; liveOn = true; liveStateEl.textContent = "Tinglayapman...";
       rec.onresult = async (ev) => {
         const heard = ev.results[ev.results.length - 1][0].transcript;
+        liveStateEl.textContent = "Javob...";
         await sendPrompt(heard, true);
+        if (liveOn) { liveStateEl.textContent = "Tinglayapman..."; rec.start(); }
       };
-      rec.onerror = () => { liveOn = false; addBubble("ai", "Mikrofon ruxsati yoki WebView cheklovi.", true); };
+      rec.onerror = () => { liveOn = false; liveStateEl.textContent = "Mikrofon xato"; };
       rec.start();
     };
-    document.getElementById("stopBtn").onclick = () => { activeController?.abort(); window.speechSynthesis?.cancel(); };
+    document.getElementById("stopBtn").onclick = () => { activeController?.abort(); window.speechSynthesis?.cancel(); liveStateEl.textContent = "To‘xtatildi"; };
     document.getElementById("ttsBtn").onclick = () => { state.voiceOn = !state.voiceOn; saveState(); };
 
-    // 30s Video Studio
+    // 30s Video
     const canvas = document.getElementById("videoCanvas");
     const ctx = canvas.getContext("2d");
-    let videoChunks = [];
+    let videoBlob = null;
     function drawScene(topic, sceneText, sec, total = 30) {
       const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       g.addColorStop(0, "#07131d"); g.addColorStop(0.55, "#0e4b66"); g.addColorStop(1, "#1e293b");
       ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#f59e0b"; ctx.font = "700 26px sans-serif";
-      ctx.fillText(`UzCreator AI • 30s Studio (${sec}/${total}s)`, 44, 66);
-      ctx.fillStyle = "#fff"; ctx.font = "800 42px sans-serif";
-      ctx.fillText(topic.slice(0, 38), 44, 180);
-      ctx.fillStyle = "#bae6fd"; ctx.font = "500 30px sans-serif";
-      ctx.fillText(sceneText.slice(0, 74), 44, 285);
+      ctx.fillStyle = "#f59e0b"; ctx.font = "700 26px sans-serif"; ctx.fillText(`UzCreator AI • 30s (${sec}/${total}s)`, 44, 66);
+      ctx.fillStyle = "#fff"; ctx.font = "800 42px sans-serif"; ctx.fillText(topic.slice(0, 38), 44, 180);
+      ctx.fillStyle = "#bae6fd"; ctx.font = "500 30px sans-serif"; ctx.fillText(sceneText.slice(0, 74), 44, 285);
       ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(44, 485, 872, 14);
       ctx.fillStyle = "#f59e0b"; ctx.fillRect(44, 485, 872 * (sec / total), 14);
     }
-
     document.getElementById("gen30Btn").onclick = async () => {
       const topic = inputEl.value.trim() || "IELTS 7+ & Creator Life";
       const st = document.getElementById("videoStatus");
-      st.textContent = "3 sahnali ssenariy...";
+      const mime = MediaRecorder.isTypeSupported?.("video/webm;codecs=vp8") ? "video/webm;codecs=vp8" : "video/webm";
+      if (!window.MediaRecorder) { st.textContent = "MediaRecorder yo‘q"; return; }
+      st.textContent = "Ssenariy...";
       const script = await sendPrompt(`"${topic}" uchun 30 soniyalik videoga 3 ta qisqa sahna matni yoz.`, false);
       const scenes = (script || topic).split(/\n+/).filter(Boolean).slice(0, 3);
       while (scenes.length < 3) scenes.push(topic);
-
-      videoChunks = [];
-      const recVid = new MediaRecorder(canvas.captureStream(15), { mimeType: "video/webm" });
-      recVid.ondataavailable = (e) => { if (e.data.size) videoChunks.push(e.data); };
+      const chunks = [];
+      const recVid = new MediaRecorder(canvas.captureStream(15), { mimeType: mime });
+      recVid.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      recVid.onstop = () => { videoBlob = chunks.length ? new Blob(chunks, { type: "video/webm" }) : null; st.textContent = videoBlob ? "Tayyor!" : "Eksport bo‘sh"; };
       recVid.start();
-
       for (let s = 1; s <= 30; s++) {
-        const idx = Math.min(2, Math.floor((s - 1) / 10));
-        drawScene(topic, scenes[idx], s, 30);
+        drawScene(topic, scenes[Math.min(2, Math.floor((s - 1) / 10))], s, 30);
         st.textContent = `Render: ${s}/30s`;
         await new Promise(r => setTimeout(r, 1000));
       }
       recVid.stop();
-      st.textContent = "30s video tayyor! WebM yuklab oling.";
     };
     document.getElementById("dlVideoBtn").onclick = () => {
-      if (!videoChunks.length) return;
+      if (!videoBlob) return alert("Avval 30s Video yarating.");
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob(videoChunks, { type: "video/webm" }));
+      a.href = URL.createObjectURL(videoBlob);
       a.download = "uzcreator-30s.webm"; a.click();
     };
 
     // Tabs & Panels
-    const panels = {
-      themes: document.getElementById("themePanel"),
-      video: document.getElementById("videoPanel"),
-      plugins: document.getElementById("pluginPanel")
-    };
+    const panels = { themes: themePanel, video: videoPanel, plugins: pluginPanel };
     document.querySelectorAll(".tab").forEach(b => {
       b.onclick = () => {
         document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
@@ -578,55 +554,47 @@
         Object.values(panels).forEach(p => p.classList.remove("show"));
         if (panels[b.dataset.mode]) panels[b.dataset.mode].classList.add("show");
         if (b.dataset.mode === "plugins") {
-          document.getElementById("tempInput").value = state.temperature;
-          document.getElementById("topPInput").value = state.topP;
-          document.getElementById("pluginsJson").value = JSON.stringify(state.plugins, null, 2);
+          tempInput.value = state.temperature; topPInput.value = state.topP;
+          pluginUrlInput.value = state.pluginUrl || "";
+          pluginsJson.value = JSON.stringify(state.plugins, null, 2);
+          renderPluginList();
         }
-        if (b.dataset.mode === "ielts") {
-          inputEl.value = "IELTS Writing Task 2 essayimni Band 7.5 mezonida tekshir: ";
-          inputEl.focus();
-        }
+        if (b.dataset.mode === "ielts") { inputEl.value = "IELTS Writing Task 2 essayimni Band 7.5 mezonida tekshir: "; inputEl.focus(); }
       };
     });
-
-    document.querySelectorAll("[data-set-theme]").forEach(c => {
-      c.onclick = () => { state.theme = c.dataset.setTheme; saveState(); };
-    });
+    document.querySelectorAll("[data-set-theme]").forEach(c => { c.onclick = () => { state.theme = c.dataset.setTheme; saveState(); }; });
 
     document.getElementById("savePluginsBtn").onclick = () => {
-      state.temperature = Math.min(2, Math.max(0, Number(document.getElementById("tempInput").value) || 0.7));
-      state.topP = Math.min(1, Math.max(0.1, Number(document.getElementById("topPInput").value) || 0.95));
-      try { state.plugins = JSON.parse(document.getElementById("pluginsJson").value); } catch {}
-      saveState();
+      state.temperature = Math.min(2, Math.max(0, Number(tempInput.value) || 0.7));
+      state.topP = Math.min(1, Math.max(0.1, Number(topPInput.value) || 0.95));
+      try {
+        const parsed = JSON.parse(pluginsJson.value);
+        if (!Array.isArray(parsed)) throw new Error("Massiv emas");
+        state.plugins = parsed.filter(x => x && x.name);
+      } catch { return alert("Plugin JSON noto‘g‘ri."); }
+      saveState(); renderPluginList();
       addBubble("ai", "Pluginlar va parametrlar saqlandi.");
     };
 
-    // Modal API
+    // API Modal
     const modal = document.getElementById("modal");
     document.getElementById("settingsBtn").onclick = () => {
-      document.getElementById("gateTokenInput").value = state.gateToken;
-      document.getElementById("apiKeyInput").value = state.apiKey;
-      document.getElementById("endpointInput").value = state.endpoint;
-      document.getElementById("modelInput").value = state.model;
-      document.getElementById("limitInput").value = Math.min(TOKEN_CAP, state.tokenLimit);
+      apiKeyInput.value = state.apiKey; endpointInput.value = state.endpoint;
+      modelInput.value = state.model; limitInput.value = Math.min(TOKEN_CAP, state.tokenLimit);
       modal.classList.add("open");
     };
     document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
     document.getElementById("saveApiBtn").onclick = () => {
-      state.gateToken = document.getElementById("gateTokenInput").value.trim();
-      state.apiKey = document.getElementById("apiKeyInput").value.trim();
-      state.endpoint = document.getElementById("endpointInput").value.trim();
-      state.model = document.getElementById("modelInput").value.trim() || DEFAULT_MODEL;
-      state.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(document.getElementById("limitInput").value) || TOKEN_CAP));
+      state.apiKey = apiKeyInput.value.trim();
+      state.endpoint = endpointInput.value.trim();
+      state.model = modelInput.value.trim() || DEFAULT_MODEL;
+      state.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
       saveState(); modal.classList.remove("open");
     };
 
     document.getElementById("form").onsubmit = (e) => {
-      e.preventDefault();
-      const t = inputEl.value.trim();
-      if (!t) return;
-      inputEl.value = "";
-      sendPrompt(t, state.voiceOn);
+      e.preventDefault(); const t = inputEl.value.trim(); if (!t) return;
+      inputEl.value = ""; sendPrompt(t, state.voiceOn);
     };
     document.getElementById("clearBtn").onclick = () => { state.history = []; saveState(); renderChat(); };
 
