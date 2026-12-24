@@ -46,7 +46,7 @@
       background: radial-gradient(circle at 50% 15%, rgba(14,165,233,0.22), rgba(5,12,20,0.94));
       backdrop-filter: blur(18px);
     }
-    .auth-screen.hidden { display: none; }
+    .auth-screen.hidden { display: none !important; }
     .auth-card { width: 100%; max-width: 410px; border-radius: 22px; padding: 22px; background: var(--glass-2); border: 1px solid var(--border); }
     .drawer-backdrop { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.58); backdrop-filter: blur(6px); display: none; }
     .drawer-backdrop.open { display: block; }
@@ -316,6 +316,11 @@
   </div>
 
   <script>
+    window.addEventListener("error", (e) => {
+      const el = document.getElementById("authErr");
+      if (el) el.textContent = "JS xato: " + (e.message || "noma'lum");
+    });
+
     const TOKEN_CAP = 100000;
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const today = () => new Date().toISOString().slice(0, 10);
@@ -354,18 +359,19 @@
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", () => {
-        document.getElementById("appRoot").style.height = `${window.visualViewport.height}px`;
+        const app = document.getElementById("appRoot");
+        if (app) app.style.height = `${window.visualViewport.height}px`;
       });
     }
 
     function showToast(msg) {
       const t = document.getElementById("toast");
+      if (!t) return;
       t.textContent = msg; t.classList.add("show");
       clearTimeout(showToast._tm);
       showToast._tm = setTimeout(() => t.classList.remove("show"), 2600);
     }
 
-    // WebView-safe hash (crypto.subtle fallback)
     function fastHash(str) {
       let h1 = 0x811c9dc5, h2 = 0x01000193;
       for (let i = 0; i < str.length; i++) {
@@ -450,14 +456,27 @@
       document.getElementById("chatTitleShort").textContent = activeChat().title;
     }
 
-    // Auth (rock-solid)
     const authScreen = document.getElementById("authScreen");
+    const authName = document.getElementById("authName");
+    const authPass = document.getElementById("authPass");
+    const authErr = document.getElementById("authErr");
     const authEnterBtn = document.getElementById("authEnterBtn");
-    authEnterBtn.onclick = async () => {
-      const name = document.getElementById("authName").value.trim();
-      const pass = document.getElementById("authPass").value;
-      const errEl = document.getElementById("authErr");
-      if (!name || pass.length < 4) { errEl.textContent = "Ism va kamida 4 belgili parol kiriting."; return; }
+    const authGuestBtn = document.getElementById("authGuestBtn");
+
+    function completeLogin(userObj) {
+      session = userObj;
+      storageSet(SESSION_KEY, JSON.stringify(session));
+      if (authErr) authErr.textContent = "";
+      applySession();
+    }
+
+    authEnterBtn.addEventListener("click", async () => {
+      const name = (authName.value || "").trim();
+      const pass = authPass.value || "";
+      if (!name || pass.length < 4) {
+        if (authErr) authErr.textContent = "Ism va kamida 4 belgili parol kiriting.";
+        return;
+      }
       authEnterBtn.disabled = true;
       try {
         const users = getUsers();
@@ -465,7 +484,7 @@
         if (users[id]) {
           const check = await hashSalted(pass, users[id].salt || "");
           if (users[id].hash && check !== users[id].hash) {
-            errEl.textContent = "Parol noto‘g‘ri.";
+            if (authErr) authErr.textContent = "Parol noto‘g‘ri.";
             return;
           }
         } else {
@@ -473,22 +492,18 @@
           users[id] = { name, salt, hash: await hashSalted(pass, salt) };
           storageSet(USERS_KEY, JSON.stringify(users));
         }
-        session = { id, name };
-        storageSet(SESSION_KEY, JSON.stringify(session));
-        errEl.textContent = "";
-        applySession();
+        completeLogin({ id, name });
       } catch (e) {
-        errEl.textContent = "Kirishda xato: " + (e?.message || "qayta urining");
+        if (authErr) authErr.textContent = "Kirishda xato: " + (e?.message || "qayta urining");
       } finally {
         authEnterBtn.disabled = false;
       }
-    };
+    });
 
-    document.getElementById("authGuestBtn").onclick = () => {
-      session = { id: "guest", name: "Mehmon" };
-      storageSet(SESSION_KEY, JSON.stringify(session));
-      applySession();
-    };
+    authGuestBtn.addEventListener("click", () => {
+      completeLogin({ id: "guest", name: "Mehmon" });
+    });
+
     document.getElementById("lockBtn").onclick = () => {
       session = null;
       storageDel(SESSION_KEY);
@@ -499,15 +514,16 @@
       if (!session) {
         authName.value = ""; authPass.value = "";
         authScreen.classList.remove("hidden");
+        authScreen.style.display = "grid";
         return;
       }
       authScreen.classList.add("hidden");
+      authScreen.style.display = "none";
       document.getElementById("userTitle").textContent = `UzCreator · ${session.name}`;
       vault = loadVault();
       saveVault(); renderDrawer(); renderChat();
     }
 
-    // Drawer & Export/Import
     const drawer = document.getElementById("drawer");
     const drawerBackdrop = document.getElementById("drawerBackdrop");
     const toggleDrawer = (open) => { drawer.classList.toggle("open", open); drawerBackdrop.classList.toggle("open", open); };
@@ -559,7 +575,6 @@
       } catch (e) { showToast(e.message); }
     };
 
-    // Markdown
     const esc = (s) => s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     function md(raw) {
       return raw.split(/```([\s\S]*?)```/g).map((blk, i) => {
@@ -784,7 +799,6 @@
       }
     }
 
-    // Templates
     document.querySelectorAll("[data-tpl]").forEach(b => {
       b.onclick = () => {
         const cur = inputEl.value.trim();
@@ -795,7 +809,6 @@
       };
     });
 
-    // Live Speech + Audio AI
     const liveState = document.getElementById("liveState");
     const liveSpeechBtn = document.getElementById("liveSpeechBtn");
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -853,7 +866,6 @@
       const a = document.createElement("a"); a.href = lastImgUrl; a.download = "uzcreator-image.png"; a.click();
     };
 
-    // Plugins
     function renderPlugins() {
       const box = document.getElementById("pluginList"); box.innerHTML = "";
       (vault.plugins || []).forEach((p, i) => {
@@ -888,7 +900,6 @@
       saveVault(); renderPlugins(); showToast("Saqlandi");
     };
 
-    // Tabs & Modal
     const imagePanel = document.getElementById("imagePanel");
     const pluginPanel = document.getElementById("pluginPanel");
     document.querySelectorAll(".tab").forEach(b => {
