@@ -170,6 +170,11 @@
     </div>
     <input id="historySearch" placeholder="Tarixdan qidirish..." style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--glass);color:var(--text)" />
     <div class="history-list" id="historyList"></div>
+    <div style="display:flex;gap:6px">
+      <button class="btn" style="flex:1" id="exportChatBtn" type="button">Eksport JSON</button>
+      <button class="btn" style="flex:1" id="importChatBtn" type="button">Import</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none" />
+    </div>
     <div style="border-top:1px solid var(--border);padding-top:10px">
       <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Mavzular</div>
       <div class="chip-row">
@@ -281,6 +286,9 @@
         <button class="chip" id="recAudioBtn" type="button">🔴 Audio AI</button>
         <button class="chip" id="stopBtn" type="button">⏹ To‘xtat</button>
         <button class="chip" id="ttsBtn" type="button">🔊 Ovoz: ON</button>
+        <button class="chip" data-tpl="translate">🌐 Tarjima</button>
+        <button class="chip" data-tpl="code">💻 Kod</button>
+        <button class="chip" data-tpl="summary">📝 Xulosa</button>
         <button class="chip" id="clearChatBtn" type="button">Tozalash</button>
         <span id="liveState" style="font-size:11px;color:var(--muted)">Tayyor</span>
       </div>
@@ -312,7 +320,6 @@
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const today = () => new Date().toISOString().slice(0, 10);
 
-    // Oldindan yoqilgan Live va Rasm pluginlari
     const DEFAULT_PLUGINS = [
       { name: "live_voice", enabled: true, rule: "Auto-speak responses when Live or TTS is enabled." },
       { name: "image_studio", enabled: true, rule: "Generate visual poster/image automatically when user asks to draw/create an image." }
@@ -327,9 +334,23 @@
       concise: `${IDENTITY_RULE} Maksimum 3-4 gapda, token tejab javob ber.`
     };
 
-    const USERS_KEY = "uzc_users_v10";
-    const SESSION_KEY = "uzc_session_v10";
-    let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    const USERS_KEY = "uzc_users_v11";
+    const SESSION_KEY = "uzc_session_v11";
+    const memStore = new Map();
+
+    function storageGet(k) {
+      try { return localStorage.getItem(k); } catch { return memStore.get(k) || null; }
+    }
+    function storageSet(k, v) {
+      try { localStorage.setItem(k, v); } catch { memStore.set(k, v); }
+    }
+    function storageDel(k) {
+      try { localStorage.removeItem(k); } catch {}
+      memStore.delete(k);
+    }
+
+    let session = null;
+    try { session = JSON.parse(storageGet(SESSION_KEY) || "null"); } catch { session = null; }
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", () => {
@@ -344,22 +365,51 @@
       showToast._tm = setTimeout(() => t.classList.remove("show"), 2600);
     }
 
-    async function hashSalted(text, salt) {
-      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}:${text}`));
-      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-    function randomSalt() {
-      const a = new Uint8Array(8); crypto.getRandomValues(a);
-      return [...a].map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-    function packKey(k) { return k ? btoa(unescape(encodeURIComponent(k.split("").reverse().join("")))) : ""; }
-    function unpackKey(p) {
-      if (!p) return "";
-      try { return decodeURIComponent(escape(atob(p))).split("").reverse().join(""); } catch { return ""; }
+    // WebView-safe hash (crypto.subtle fallback)
+    function fastHash(str) {
+      let h1 = 0x811c9dc5, h2 = 0x01000193;
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+        h2 ^= c; h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
     }
 
-    function getUsers() { try { return JSON.parse(localStorage.getItem(USERS_KEY) || "{}"); } catch { return {}; } }
-    function vaultKey() { return `uzc_vault_v10_${session?.id || "guest"}`; }
+    async function hashSalted(text, salt) {
+      const payload = `${salt}:${text}`;
+      try {
+        if (window.crypto && crypto.subtle && (location.protocol === "https:" || location.hostname === "localhost")) {
+          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+          return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+      } catch {}
+      return "fb_" + fastHash(payload);
+    }
+
+    function randomSalt() {
+      try {
+        const a = new Uint8Array(8);
+        crypto.getRandomValues(a);
+        return [...a].map(b => b.toString(16).padStart(2, "0")).join("");
+      } catch {
+        return Math.random().toString(16).slice(2, 10) + Date.now().toString(16);
+      }
+    }
+
+    function packKey(k) {
+      if (!k) return "";
+      try { return btoa(unescape(encodeURIComponent(k.split("").reverse().join("")))); } catch { return k; }
+    }
+    function unpackKey(p) {
+      if (!p) return "";
+      try { return decodeURIComponent(escape(atob(p))).split("").reverse().join(""); } catch { return p; }
+    }
+
+    function getUsers() {
+      try { return JSON.parse(storageGet(USERS_KEY) || "{}"); } catch { return {}; }
+    }
+    function vaultKey() { return `uzc_vault_v11_${session?.id || "guest"}`; }
 
     function createDefaultVault() {
       const id = "chat_" + Date.now();
@@ -367,7 +417,7 @@
         theme: "studio", apiKeyEnc: "", endpoint: "", pluginUrl: "",
         model: DEFAULT_MODEL, tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
         persona: "uzcreator", ctxCount: 4, temperature: 0.7, topP: 0.95, maxOutputTokens: 768,
-        voiceOn: true, plugins: DEFAULT_PLUGINS,
+        voiceOn: true, plugins: DEFAULT_PLUGINS.map(p => ({ ...p })),
         activeChatId: id, chats: [{ id, title: "Yangi chat", messages: [] }]
       };
     }
@@ -375,10 +425,10 @@
     function loadVault() {
       const def = createDefaultVault();
       try {
-        const raw = { ...def, ...JSON.parse(localStorage.getItem(vaultKey()) || "{}") };
+        const raw = { ...def, ...JSON.parse(storageGet(vaultKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
-        if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = DEFAULT_PLUGINS;
+        if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = def.plugins;
         if (!Array.isArray(raw.chats) || !raw.chats.length) raw.chats = def.chats;
         if (!raw.chats.some(c => c.id === raw.activeChatId)) raw.activeChatId = raw.chats[0].id;
         return raw;
@@ -393,45 +443,71 @@
 
     function saveVault() {
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(vault.tokenLimit) || TOKEN_CAP));
-      localStorage.setItem(vaultKey(), JSON.stringify(vault));
+      storageSet(vaultKey(), JSON.stringify(vault));
       document.body.dataset.theme = vault.theme;
       document.getElementById("tokenBadge").textContent = `${vault.usedTokens.toLocaleString()} / ${vault.tokenLimit.toLocaleString()}`;
       document.getElementById("ttsBtn").textContent = vault.voiceOn ? "🔊 Ovoz: ON" : "🔇 Ovoz: OFF";
       document.getElementById("chatTitleShort").textContent = activeChat().title;
     }
 
-    // Auth
+    // Auth (rock-solid)
     const authScreen = document.getElementById("authScreen");
-    document.getElementById("authEnterBtn").onclick = async () => {
+    const authEnterBtn = document.getElementById("authEnterBtn");
+    authEnterBtn.onclick = async () => {
       const name = document.getElementById("authName").value.trim();
       const pass = document.getElementById("authPass").value;
       const errEl = document.getElementById("authErr");
       if (!name || pass.length < 4) { errEl.textContent = "Ism va kamida 4 belgili parol kiriting."; return; }
-      const users = getUsers();
-      const id = name.toLowerCase();
-      if (users[id]) {
-        if (await hashSalted(pass, users[id].salt) !== users[id].hash) { errEl.textContent = "Parol noto‘g‘ri."; return; }
-      } else {
-        const salt = randomSalt();
-        users[id] = { name, salt, hash: await hashSalted(pass, salt) };
-        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      authEnterBtn.disabled = true;
+      try {
+        const users = getUsers();
+        const id = name.toLowerCase();
+        if (users[id]) {
+          const check = await hashSalted(pass, users[id].salt || "");
+          if (users[id].hash && check !== users[id].hash) {
+            errEl.textContent = "Parol noto‘g‘ri.";
+            return;
+          }
+        } else {
+          const salt = randomSalt();
+          users[id] = { name, salt, hash: await hashSalted(pass, salt) };
+          storageSet(USERS_KEY, JSON.stringify(users));
+        }
+        session = { id, name };
+        storageSet(SESSION_KEY, JSON.stringify(session));
+        errEl.textContent = "";
+        applySession();
+      } catch (e) {
+        errEl.textContent = "Kirishda xato: " + (e?.message || "qayta urining");
+      } finally {
+        authEnterBtn.disabled = false;
       }
-      session = { id, name }; localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      errEl.textContent = ""; applySession();
     };
+
     document.getElementById("authGuestBtn").onclick = () => {
-      session = { id: "guest", name: "Mehmon" }; localStorage.setItem(SESSION_KEY, JSON.stringify(session)); applySession();
+      session = { id: "guest", name: "Mehmon" };
+      storageSet(SESSION_KEY, JSON.stringify(session));
+      applySession();
     };
-    document.getElementById("lockBtn").onclick = () => { session = null; localStorage.removeItem(SESSION_KEY); applySession(); };
+    document.getElementById("lockBtn").onclick = () => {
+      session = null;
+      storageDel(SESSION_KEY);
+      applySession();
+    };
 
     function applySession() {
-      if (!session) { authName.value = ""; authPass.value = ""; authScreen.classList.remove("hidden"); return; }
+      if (!session) {
+        authName.value = ""; authPass.value = "";
+        authScreen.classList.remove("hidden");
+        return;
+      }
       authScreen.classList.add("hidden");
       document.getElementById("userTitle").textContent = `UzCreator · ${session.name}`;
-      vault = loadVault(); saveVault(); renderDrawer(); renderChat();
+      vault = loadVault();
+      saveVault(); renderDrawer(); renderChat();
     }
 
-    // Drawer
+    // Drawer & Export/Import
     const drawer = document.getElementById("drawer");
     const drawerBackdrop = document.getElementById("drawerBackdrop");
     const toggleDrawer = (open) => { drawer.classList.toggle("open", open); drawerBackdrop.classList.toggle("open", open); };
@@ -464,6 +540,25 @@
     };
     document.querySelectorAll("[data-theme]").forEach(b => { b.onclick = () => { vault.theme = b.dataset.theme; saveVault(); }; });
 
+    document.getElementById("exportChatBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(vault.chats, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = `uzcreator-chats-${today()}.json`; a.click();
+      showToast("Eksport qilindi");
+    };
+    const importFile = document.getElementById("importFile");
+    document.getElementById("importChatBtn").onclick = () => importFile.click();
+    importFile.onchange = async () => {
+      const f = importFile.files?.[0]; if (!f) return;
+      try {
+        const arr = JSON.parse(await f.text());
+        if (!Array.isArray(arr) || !arr.length) throw new Error("Noto‘g‘ri fayl");
+        vault.chats = arr.concat(vault.chats);
+        vault.activeChatId = vault.chats[0].id;
+        saveVault(); renderDrawer(); renderChat(); showToast("Import qilindi");
+      } catch (e) { showToast(e.message); }
+    };
+
     // Markdown
     const esc = (s) => s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     function md(raw) {
@@ -491,10 +586,12 @@
 
     function speak(text) {
       if (!vault.voiceOn || !hasPlugin("live_voice") || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[#*`_-]+/g, " ").slice(0, 280));
-      u.lang = /[a-zA-Z]{4,}/.test(text) && !/[ўғқҳ]/i.test(text) ? "en-US" : "uz-UZ";
-      window.speechSynthesis.speak(u);
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text.replace(/[#*`_-]+/g, " ").slice(0, 280));
+        u.lang = /[a-zA-Z]{4,}/.test(text) && !/[ўғқҳ]/i.test(text) ? "en-US" : "uz-UZ";
+        window.speechSynthesis.speak(u);
+      } catch {}
     }
 
     function addBubble(role, text, isErr = false, imgUrl = "") {
@@ -543,7 +640,6 @@
       if (line.trim() && count < maxLines) ctx.fillText(line.trim(), x, y);
     }
 
-    // Image AI
     const imgCanvas = document.getElementById("imgCanvas");
     const imgCtx = imgCanvas.getContext("2d");
     const imgPreview = document.getElementById("imgPreview");
@@ -607,7 +703,7 @@
 
       if (!audioPart && isImageRequest(text)) {
         const imgUrl = await createImage(text, "smart_poster", "1280x720");
-        const reply = "Rasm yaratildi (UzCreator Visual). Agar fotorealistik rasm kerak bo‘lsa, ⚙ API ulangan holda Rasm AI → Gemini Image API ni sinang.";
+        const reply = "Rasm yaratildi (UzCreator Visual). Fotorealistik rasm uchun ⚙ API ulangan holda Rasm AI → Gemini Image API ni sinang.";
         ch.messages.push({ role: "ai", text: reply, imgUrl });
         saveVault(); addBubble("ai", reply, false, imgUrl);
         if (shouldSpeak) speak(reply);
@@ -688,6 +784,17 @@
       }
     }
 
+    // Templates
+    document.querySelectorAll("[data-tpl]").forEach(b => {
+      b.onclick = () => {
+        const cur = inputEl.value.trim();
+        if (b.dataset.tpl === "translate") inputEl.value = `Inglizchaga tarjima qil: ${cur || "matn"}`;
+        if (b.dataset.tpl === "code") inputEl.value = `Qisqa va aniq kod yoz: ${cur || "vazifa"}`;
+        if (b.dataset.tpl === "summary") inputEl.value = `3 ta bulletda xulosa qil: ${cur || "matn"}`;
+        inputEl.focus();
+      };
+    });
+
     // Live Speech + Audio AI
     const liveState = document.getElementById("liveState");
     const liveSpeechBtn = document.getElementById("liveSpeechBtn");
@@ -695,14 +802,8 @@
     let rec = null, liveOn = false;
 
     liveSpeechBtn.onclick = () => {
-      if (!SpeechRec) {
-        liveState.textContent = "Speech API yo‘q — 🔴 Audio AI bosing";
-        showToast("WebView Speech API ni bloklagan, 🔴 Audio AI ishlating.");
-        return;
-      }
-      if (liveOn) {
-        liveOn = false; rec?.stop(); liveSpeechBtn.classList.remove("live-on"); liveState.textContent = "To‘xtatildi"; return;
-      }
+      if (!SpeechRec) { liveState.textContent = "Speech API yo‘q — 🔴 Audio AI bosing"; showToast("🔴 Audio AI ni ishlating."); return; }
+      if (liveOn) { liveOn = false; rec?.stop(); liveSpeechBtn.classList.remove("live-on"); liveState.textContent = "To‘xtatildi"; return; }
       rec = new SpeechRec(); rec.lang = "uz-UZ"; liveOn = true; liveSpeechBtn.classList.add("live-on"); liveState.textContent = "Live tinglayapti...";
       rec.onresult = async (ev) => {
         const heard = ev.results[ev.results.length - 1][0].transcript;
@@ -742,4 +843,91 @@
     document.getElementById("ttsBtn").onclick = () => { vault.voiceOn = !vault.voiceOn; saveVault(); };
 
     document.getElementById("genImgBtn").onclick = async () => {
-      const p = inputEl.value.trim() || "Nexia 2 modern
+      const p = inputEl.value.trim() || "Nexia 2 modern studio poster";
+      document.getElementById("imgStatus").textContent = "Yaratilmoqda...";
+      const url = await createImage(p);
+      document.getElementById("imgStatus").textContent = url ? "Tayyor" : "Xato";
+    };
+    document.getElementById("dlImgBtn").onclick = () => {
+      if (!lastImgUrl) return showToast("Avval Rasm yarating.");
+      const a = document.createElement("a"); a.href = lastImgUrl; a.download = "uzcreator-image.png"; a.click();
+    };
+
+    // Plugins
+    function renderPlugins() {
+      const box = document.getElementById("pluginList"); box.innerHTML = "";
+      (vault.plugins || []).forEach((p, i) => {
+        const row = document.createElement("div"); row.className = "plugin-item";
+        row.innerHTML = `<div><strong>${esc(p.name)}</strong><div style="color:var(--muted);font-size:11px">${esc(p.rule || "")}</div></div>`;
+        const b = document.createElement("button"); b.className = "btn"; b.textContent = p.enabled ? "ON" : "OFF";
+        b.onclick = () => { vault.plugins[i].enabled = !vault.plugins[i].enabled; pluginsJson.value = JSON.stringify(vault.plugins, null, 2); saveVault(); renderPlugins(); };
+        row.appendChild(b); box.appendChild(row);
+      });
+    }
+    document.getElementById("fetchPluginsBtn").onclick = async () => {
+      const url = pluginUrlInput.value.trim();
+      if (!/^https:\/\//i.test(url)) return showToast("Faqat https:// URL ruxsat etiladi.");
+      try {
+        const res = await fetch(url); const data = await res.json();
+        const arr = Array.isArray(data) ? data : data?.plugins;
+        if (!Array.isArray(arr)) throw new Error("JSON massiv kerak");
+        vault.plugins = arr.filter(x => x && x.name).slice(0, 20).map(x => ({ name: String(x.name).slice(0, 40), enabled: x.enabled !== false, rule: String(x.rule || "").slice(0, 140) }));
+        vault.pluginUrl = url; pluginsJson.value = JSON.stringify(vault.plugins, null, 2);
+        saveVault(); renderPlugins(); showToast(`${vault.plugins.length} ta plugin yuklandi`);
+      } catch (e) { showToast(`Xato: ${e.message}`); }
+    };
+    document.getElementById("savePluginsBtn").onclick = () => {
+      vault.persona = personaSelect.value; vault.ctxCount = Number(ctxCountSelect.value) || 4;
+      vault.temperature = Math.min(2, Math.max(0, Number(tempInput.value) || 0.7));
+      vault.topP = Math.min(1, Math.max(0.1, Number(topPInput.value) || 0.95));
+      vault.maxOutputTokens = Math.min(4096, Math.max(128, Number(maxOutInput.value) || 768));
+      try {
+        const arr = JSON.parse(pluginsJson.value);
+        if (Array.isArray(arr)) vault.plugins = arr.filter(x => x && x.name).slice(0, 20);
+      } catch { return showToast("JSON noto‘g‘ri"); }
+      saveVault(); renderPlugins(); showToast("Saqlandi");
+    };
+
+    // Tabs & Modal
+    const imagePanel = document.getElementById("imagePanel");
+    const pluginPanel = document.getElementById("pluginPanel");
+    document.querySelectorAll(".tab").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        imagePanel.classList.toggle("show", b.dataset.mode === "image");
+        pluginPanel.classList.toggle("show", b.dataset.mode === "plugins");
+        if (b.dataset.mode === "plugins") {
+          personaSelect.value = vault.persona; ctxCountSelect.value = vault.ctxCount;
+          tempInput.value = vault.temperature; topPInput.value = vault.topP; maxOutInput.value = vault.maxOutputTokens;
+          pluginUrlInput.value = vault.pluginUrl || ""; pluginsJson.value = JSON.stringify(vault.plugins || [], null, 2);
+          renderPlugins();
+        }
+      };
+    });
+
+    const modal = document.getElementById("modal");
+    document.getElementById("settingsBtn").onclick = () => {
+      apiKeyInput.value = unpackKey(vault.apiKeyEnc); endpointInput.value = vault.endpoint;
+      modelInput.value = vault.model; limitInput.value = Math.min(TOKEN_CAP, vault.tokenLimit);
+      modal.classList.add("open");
+    };
+    document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
+    document.getElementById("saveApiBtn").onclick = () => {
+      vault.apiKeyEnc = packKey(apiKeyInput.value.trim());
+      vault.endpoint = endpointInput.value.trim();
+      vault.model = modelInput.value.trim() || DEFAULT_MODEL;
+      vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
+      saveVault(); modal.classList.remove("open"); showToast("API saqlandi");
+    };
+
+    document.getElementById("form").onsubmit = (e) => {
+      e.preventDefault(); const t = inputEl.value.trim(); if (!t) return;
+      inputEl.value = ""; sendPrompt(t, vault.voiceOn);
+    };
+    document.getElementById("clearChatBtn").onclick = () => { activeChat().messages = []; saveVault(); renderChat(); showToast("Tozalandi"); };
+
+    applySession();
+  </script>
+</body>
+</html>
