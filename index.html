@@ -4,61 +4,95 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#07131d" />
-  <title>UzCreator AI — Studio v6</title>
+  <title>UzCreator AI — Pro Studio</title>
   <style>
     :root {
       --bg: #07131d;
       --bg-2: #0c2233;
-      --glass: rgba(14, 35, 52, 0.56);
-      --glass-2: rgba(23, 56, 82, 0.68);
-      --border: rgba(186, 230, 253, 0.22);
+      --glass: rgba(14, 35, 52, 0.62);
+      --glass-2: rgba(23, 56, 82, 0.76);
+      --border: rgba(186, 230, 253, 0.2);
       --text: #f0f9ff;
       --muted: #9ec0d4;
       --accent: #0ea5e9;
       --gold: #f59e0b;
+      --ok: #10b981;
       --err: #ef4444;
       --radius: 18px;
-      --banner-lift: 80px;
+      --banner-lift: 84px;
     }
-    body[data-theme="aurora"] { --bg:#091224; --bg-2:#132342; --glass:rgba(20,36,68,0.55); --glass-2:rgba(34,58,102,0.68); --accent:#38bdf8; --gold:#fbbf24; }
-    body[data-theme="cyber"]  { --bg:#051618; --bg-2:#0b2b2e; --glass:rgba(10,42,46,0.56); --glass-2:rgba(16,64,70,0.68); --accent:#2dd4bf; --gold:#f59e0b; }
-    body[data-theme="obsidian"]{ --bg:#090b10; --bg-2:#141824; --glass:rgba(24,28,40,0.62); --glass-2:rgba(38,44,62,0.72); --accent:#818cf8; --gold:#f59e0b; }
+    body[data-theme="aurora"] { --bg:#091224; --bg-2:#132342; --glass:rgba(20,36,68,0.62); --glass-2:rgba(34,58,102,0.76); --accent:#38bdf8; --gold:#fbbf24; }
+    body[data-theme="cyber"]  { --bg:#051618; --bg-2:#0b2b2e; --glass:rgba(10,42,46,0.62); --glass-2:rgba(16,64,70,0.76); --accent:#2dd4bf; --gold:#f59e0b; }
+    body[data-theme="obsidian"]{ --bg:#090b10; --bg-2:#141824; --glass:rgba(24,28,40,0.68); --glass-2:rgba(38,44,62,0.78); --accent:#818cf8; --gold:#f59e0b; }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; height: 100dvh; color: var(--text);
       font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background:
-        radial-gradient(circle at 82% 8%, rgba(245, 158, 11, 0.22), transparent 36%),
-        radial-gradient(circle at 14% 20%, rgba(14, 165, 233, 0.28), transparent 46%),
+        radial-gradient(circle at 84% 8%, rgba(245, 158, 11, 0.2), transparent 36%),
+        radial-gradient(circle at 14% 20%, rgba(14, 165, 233, 0.26), transparent 46%),
         linear-gradient(160deg, var(--bg), var(--bg-2));
       overscroll-behavior-y: contain;
     }
+
+    /* Auth Gate */
     .auth-screen {
-      position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px;
-      background: radial-gradient(circle at 50% 15%, rgba(14,165,233,0.22), rgba(5,12,20,0.92));
+      position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 18px;
+      background: radial-gradient(circle at 50% 15%, rgba(14,165,233,0.22), rgba(5,12,20,0.94));
       backdrop-filter: blur(18px);
     }
     .auth-screen.hidden { display: none; }
     .auth-card {
-      width: 100%; max-width: 410px; border-radius: 22px; padding: 20px;
+      width: 100%; max-width: 410px; border-radius: 22px; padding: 22px;
       background: var(--glass-2); border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
     }
-    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 960px; margin: 0 auto; padding-bottom: var(--banner-lift); }
+
+    /* Drawer (3 chiziqli tarix menyusi) */
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.58);
+      backdrop-filter: blur(6px); display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: min(84vw, 320px); z-index: 100;
+      background: var(--bg-2); border-right: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      transform: translateX(-105%); transition: transform 0.22s ease;
+    }
+    .drawer.open { transform: translateX(0); }
+    .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 9px 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--border);
+      cursor: pointer; font-size: 12.5px;
+    }
+    .history-item.active { border-color: var(--gold); background: var(--glass-2); }
+    .history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+
+    .app {
+      display: flex; flex-direction: column; height: 100dvh; max-width: 980px; margin: 0 auto;
+      padding-bottom: var(--banner-lift);
+    }
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 10px 14px; background: var(--glass); backdrop-filter: blur(18px);
+      padding: 10px 12px; background: var(--glass); backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border); flex-shrink: 0;
     }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .menu-btn {
+      width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--glass-2); color: var(--text); font-size: 18px; cursor: pointer; flex-shrink: 0;
+    }
     .logo-u {
-      width: 36px; height: 36px; border-radius: 12px; position: relative; flex-shrink: 0;
-      background: linear-gradient(145deg, rgba(14,165,233,0.35), rgba(7,19,29,0.85));
+      width: 34px; height: 34px; border-radius: 11px; position: relative; flex-shrink: 0;
+      background: linear-gradient(145deg, rgba(14,165,233,0.35), rgba(7,19,29,0.88));
       border: 1px solid rgba(245,158,11,0.55); display: grid; place-items: center;
     }
-    .logo-u span { font-weight: 800; font-size: 19px; }
-    .logo-u::after { content: "✦"; position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--gold); }
-    .brand-title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .logo-u span { font-weight: 800; font-size: 18px; }
+    .logo-u::after { content: "✦"; position: absolute; top: 1px; right: 3px; font-size: 9px; color: var(--gold); }
+    .brand-title { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .brand-sub { font-size: 10.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .pill {
       color: var(--gold); background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.32);
@@ -67,50 +101,65 @@
     .actions { display: flex; gap: 5px; }
     .btn {
       background: var(--glass-2); color: var(--text); border: 1px solid var(--border);
-      backdrop-filter: blur(12px); border-radius: 11px; padding: 7px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      border-radius: 11px; padding: 7px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .btn.primary { background: linear-gradient(135deg, var(--gold), #d97706); color: #07131d; border: none; font-weight: 800; }
     .btn.danger { background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+
     .tabs {
       display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto; flex-shrink: 0;
       background: rgba(10, 26, 40, 0.45); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
     }
     .tab {
       border: 1px solid var(--border); background: var(--glass); color: var(--muted);
-      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
     }
     .tab.active { background: linear-gradient(135deg, var(--accent), #0284c7); color: #fff; border-color: transparent; }
+
     .panel {
-      display: none; margin: 8px 14px 0; padding: 11px 13px; border-radius: var(--radius);
+      display: none; margin: 8px 14px 0; padding: 12px; border-radius: var(--radius);
       background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--border); flex-shrink: 0;
-      max-height: 44dvh; overflow-y: auto;
+      max-height: 46dvh; overflow-y: auto;
     }
     .panel.show { display: block; }
     .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip {
       background: var(--glass-2); border: 1px solid var(--border); color: var(--text);
-      padding: 5px 9px; border-radius: 10px; font-size: 11.5px; cursor: pointer;
+      padding: 5px 10px; border-radius: 10px; font-size: 11.5px; cursor: pointer;
     }
-    .plugin-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 7px 9px; border-radius: 10px; background: var(--glass-2); border: 1px solid var(--border); margin-top: 6px;
-      font-size: 12px;
+    canvas#videoCanvas {
+      width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin-top: 8px;
+      border: 1px solid var(--border); background: #040c13;
     }
-    canvas#videoCanvas { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: #040c13; }
-    .chat { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+    .chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
     .msg {
-      max-width: 90%; padding: 11px 13px; border-radius: var(--radius);
-      backdrop-filter: blur(14px); line-height: 1.55; font-size: 14px; white-space: pre-wrap; word-break: break-word;
+      max-width: 92%; padding: 12px 14px; border-radius: var(--radius);
+      backdrop-filter: blur(14px); line-height: 1.62; font-size: 14px; word-break: break-word;
     }
-    .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(2,132,199,0.86), rgba(14,116,144,0.86)); color: #fff; }
+    .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(2,132,199,0.9), rgba(14,116,144,0.9)); color: #fff; white-space: pre-wrap; }
     .msg.ai { align-self: flex-start; background: var(--glass); border: 1px solid var(--border); }
-    .msg.err { border-color: rgba(239,68,68,0.6); background: rgba(127,29,29,0.45); }
-    .meta { font-size: 10.5px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+    .msg.err { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.48); white-space: pre-wrap; }
+    .meta { font-size: 10.5px; color: var(--muted); margin-bottom: 6px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+    .md-p { margin: 0 0 8px; }
+    .md-p:last-child { margin-bottom: 0; }
+    .md-ul { margin: 4px 0 8px 18px; padding: 0; }
+    .md-pre {
+      background: rgba(3, 10, 18, 0.85); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; overflow-x: auto; font-size: 12.5px; margin: 8px 0;
+    }
+    .msg-foot { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .mini {
+      font-size: 11px; color: var(--muted); background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; cursor: pointer;
+    }
+
     .typing { display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px; }
     .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: b 1.2s infinite ease-in-out; }
     .typing i:nth-child(2) { animation-delay: .18s; background: var(--accent); }
     .typing i:nth-child(3) { animation-delay: .36s; background: #bae6fd; }
     @keyframes b { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-6px);opacity:1} }
+
     .composer-wrap {
       flex-shrink: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
       background: var(--glass); backdrop-filter: blur(18px); border-top: 1px solid var(--border);
@@ -118,13 +167,13 @@
     }
     .composer-row { display: flex; gap: 8px; align-items: flex-end; }
     textarea {
-      flex: 1; min-height: 42px; max-height: 110px; resize: none; border-radius: 13px;
+      flex: 1; min-height: 42px; max-height: 120px; resize: none; border-radius: 13px;
       border: 1px solid var(--border); background: var(--glass-2); color: var(--text);
       padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none;
     }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px);
-      display: none; place-items: center; padding: 16px; z-index: 80;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(8px);
+      display: none; place-items: center; padding: 16px; z-index: 110;
     }
     .modal-backdrop.open { display: grid; }
     .modal {
@@ -138,65 +187,88 @@
       border: 1px solid var(--border); background: var(--glass); color: var(--text);
     }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .plugin-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 9px; border-radius: 10px; background: var(--glass-2); border: 1px solid var(--border); margin-top: 6px; font-size: 12px;
+    }
   </style>
 </head>
 <body data-theme="studio">
+  <!-- Auth Gate (Hammaga o‘z Ismi + Paroli) -->
   <section class="auth-screen" id="authScreen">
     <div class="auth-card">
-      <h2 style="margin:0 0 6px;font-size:19px">MT Manager Auth</h2>
-      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">Lokal sessiya va shaxsiy 100k token kvotasi.</p>
-      <div class="field"><label>Login / Nickname</label><input id="loginUser" placeholder="F1_UZZ" /></div>
-      <div class="field"><label>PIN / Parol (4+ belgi)</label><input id="loginPin" type="password" placeholder="••••" /></div>
-      <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="btn primary" style="flex:1" id="loginSubmit">Kirish</button>
-        <button class="btn" id="guestBtn">Mehmon</button>
+      <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI Kirish</h2>
+      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">Har bir foydalanuvchi o‘z ismi va paroli bilan alohida chat tarixiga ega.</p>
+      <div class="field">
+        <label>Ismingiz</label>
+        <input id="authName" placeholder="Ismingizni kiriting" autocomplete="username" />
       </div>
+      <div class="field">
+        <label>Parol (kamida 4 belgi)</label>
+        <input id="authPass" type="password" placeholder="Parolingizni kiriting" autocomplete="current-password" />
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn primary" style="flex:1" id="authEnterBtn" type="button">Kirish / Yaratish</button>
+        <button class="btn" id="authGuestBtn" type="button">Mehmon</button>
+      </div>
+      <div id="authErr" style="color:#fca5a5;font-size:12px;margin-top:8px"></div>
     </div>
   </section>
+
+  <!-- 3 chiziqli Chat Tarixi Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:14px">Chat Tarixi</strong>
+      <button class="btn primary" id="newChatBtn" type="button">+ Yangi</button>
+    </div>
+    <input id="historySearch" placeholder="Tarixdan qidirish..." style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--glass);color:var(--text)" />
+    <div class="history-list" id="historyList"></div>
+    <div style="border-top:1px solid var(--border);padding-top:10px">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Mavzular</div>
+      <div class="chip-row">
+        <button class="chip" data-theme="studio">Studio</button>
+        <button class="chip" data-theme="aurora">Aurora</button>
+        <button class="chip" data-theme="cyber">Cyber</button>
+        <button class="chip" data-theme="obsidian">Obsidian</button>
+      </div>
+    </div>
+  </aside>
 
   <div class="app">
     <header class="topbar">
       <div class="brand">
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="Tarix">☰</button>
         <div class="logo-u"><span>U</span></div>
         <div>
           <div class="brand-title" id="userTitle">UzCreator AI</div>
           <div class="brand-sub">
-            <span id="themeName">STUDIO</span>
+            <span id="chatTitleShort">Yangi chat</span>
             <span class="pill" id="tokenBadge">0 / 100 000</span>
             <span id="latencyBadge">0ms</span>
           </div>
         </div>
       </div>
       <div class="actions">
-        <button class="btn" id="settingsBtn">⚙ API</button>
-        <button class="btn danger" id="lockBtn">Qulf</button>
+        <button class="btn" id="settingsBtn" type="button">⚙ API</button>
+        <button class="btn danger" id="lockBtn" type="button">Chiqish</button>
       </div>
     </header>
 
     <nav class="tabs" id="tabs">
-      <button class="tab active" data-mode="general">Chat</button>
-      <button class="tab" data-mode="themes">Mavzular (4)</button>
+      <button class="tab active" data-mode="general">Claude Pro</button>
       <button class="tab" data-mode="video">30s Video</button>
       <button class="tab" data-mode="plugins">Plugin & Param</button>
       <button class="tab" data-mode="ielts">IELTS 7+</button>
     </nav>
 
-    <section class="panel" id="themePanel">
-      <div class="chip-row">
-        <button class="chip" data-set-theme="studio">Studio Glass</button>
-        <button class="chip" data-set-theme="aurora">Aurora Gold</button>
-        <button class="chip" data-set-theme="cyber">Cyber Teal</button>
-        <button class="chip" data-set-theme="obsidian">Obsidian</button>
-      </div>
-    </section>
-
     <section class="panel" id="videoPanel">
       <div class="chip-row">
-        <button class="chip" id="gen30Btn">🎬 30s Video</button>
-        <button class="chip" id="dlVideoBtn">⬇ WebM</button>
-        <span id="videoStatus" style="font-size:11.5px;color:var(--muted)">3 sahna × 10s</span>
+        <button class="chip" id="gen30Btn" type="button">🎬 30s Video yaratish</button>
+        <button class="chip" id="dlVideoBtn" type="button">⬇ WebM yuklash</button>
+        <span id="videoStatus" style="font-size:11.5px;color:var(--muted)">3 sahna × 10s = 30s</span>
       </div>
-      <canvas id="videoCanvas" width="960" height="540"></canvas>
+      <canvas id="videoCanvas" width="1280" height="720"></canvas>
     </section>
 
     <section class="panel" id="pluginPanel">
@@ -205,7 +277,7 @@
         <div class="field"><label>Top-P</label><input id="topPInput" type="number" min="0.1" max="1" step="0.05" value="0.95" /></div>
       </div>
       <div class="field">
-        <label>Internetdan Plugin URL (.json massiv yoki {"plugins":[...]})</label>
+        <label>Internetdan Plugin URL (.json)</label>
         <div style="display:flex;gap:6px">
           <input id="pluginUrlInput" placeholder="https://raw.githubusercontent.com/.../plugins.json" />
           <button class="btn primary" id="fetchPluginsBtn" type="button">Yuklash</button>
@@ -213,7 +285,7 @@
       </div>
       <div id="pluginList"></div>
       <div class="field" style="margin-top:8px">
-        <label>JSON muharrir</label>
+        <label>Pluginlar JSON</label>
         <textarea id="pluginsJson" rows="3"></textarea>
       </div>
       <button class="btn primary" id="savePluginsBtn" type="button">Saqlash</button>
@@ -226,16 +298,17 @@
         <button class="chip" id="liveBtn" type="button">🎙 Live</button>
         <button class="chip" id="stopBtn" type="button">⏹ To‘xtat</button>
         <button class="chip" id="ttsBtn" type="button">🔊 Ovoz: ON</button>
-        <button class="chip" id="clearBtn" type="button">Tozalash</button>
+        <button class="chip" id="clearChatBtn" type="button">Tozalash</button>
         <span id="liveState" style="font-size:11px;color:var(--muted)">Tayyor</span>
       </div>
       <form class="composer-row" id="form">
-        <textarea id="input" rows="1" placeholder="Xabar, IELTS essay yoki 30s video mavzusi..."></textarea>
+        <textarea id="input" rows="1" placeholder="Xabar, kod, IELTS essay yoki 30s video mavzusi..."></textarea>
         <button class="btn primary" type="submit">Yuborish</button>
       </form>
     </section>
   </div>
 
+  <!-- API Modal -->
   <div class="modal-backdrop" id="modal">
     <div class="modal">
       <h3 style="margin:0 0 10px">API & 100k Token Cap</h3>
@@ -243,7 +316,7 @@
       <div class="field"><label>Custom API Endpoint (ixtiyoriy)</label><input id="endpointInput" placeholder="https://.../v1/chat/completions" /></div>
       <div class="grid2">
         <div class="field"><label>Model</label><input id="modelInput" value="gemini-3.5-flash-lite" /></div>
-        <div class="field"><label>Token Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
+        <div class="field"><label>Kunlik Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button class="btn" id="closeModal" type="button">Bekor</button>
@@ -257,137 +330,266 @@
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const today = () => new Date().toISOString().slice(0, 10);
     const DEFAULT_PLUGINS = [
-      { name: "ielts_coach", enabled: true, rule: "Band 7+ feedback with grammar fixes." },
-      { name: "shorts_hook", enabled: true, rule: "Strong 3-second hook and pacing." }
+      { name: "claude_reasoning", enabled: true, rule: "Structured, clear, accurate answers with concise headings." },
+      { name: "ielts_coach", enabled: true, rule: "Band 7+ feedback, grammar fixes, academic vocabulary." }
     ];
 
-    let session = JSON.parse(localStorage.getItem("uzc_session_v6") || "null");
-    const authScreen = document.getElementById("authScreen");
-    const userTitle = document.getElementById("userTitle");
-    const userKey = () => `uzc_state_v6_${session?.user || "guest"}`;
+    const USERS_KEY = "uzc_users_v7";
+    const SESSION_KEY = "uzc_session_v7";
+    let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
 
-    function loadState() {
-      const fallback = {
+    async function hashPass(text) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function getUsers() {
+      try { return JSON.parse(localStorage.getItem(USERS_KEY) || "{}"); } catch { return {}; }
+    }
+
+    function userStorageKey() {
+      return `uzc_vault_v7_${session?.id || "guest"}`;
+    }
+
+    function createDefaultVault() {
+      const firstId = "chat_" + Date.now();
+      return {
         theme: "studio", apiKey: "", endpoint: "", pluginUrl: "",
         model: DEFAULT_MODEL, tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
-        temperature: 0.7, topP: 0.95, voiceOn: true, plugins: DEFAULT_PLUGINS, history: []
+        temperature: 0.7, topP: 0.95, voiceOn: true,
+        plugins: DEFAULT_PLUGINS,
+        activeChatId: firstId,
+        chats: [{ id: firstId, title: "Yangi chat", messages: [] }]
       };
+    }
+
+    function loadVault() {
+      const def = createDefaultVault();
       try {
-        const raw = { ...fallback, ...JSON.parse(localStorage.getItem(userKey()) || "{}") };
+        const raw = { ...def, ...JSON.parse(localStorage.getItem(userStorageKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
-        if (!Array.isArray(raw.plugins)) raw.plugins = DEFAULT_PLUGINS;
+        if (!Array.isArray(raw.chats) || !raw.chats.length) raw.chats = def.chats;
+        if (!raw.chats.some(c => c.id === raw.activeChatId)) raw.activeChatId = raw.chats[0].id;
         return raw;
-      } catch { return fallback; }
+      } catch { return def; }
     }
 
-    let state = loadState();
-    const responseCache = new Map();
+    let vault = loadVault();
+    const cache = new Map();
     let activeController = null;
 
-    function saveState() {
-      state.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(state.tokenLimit) || TOKEN_CAP));
-      localStorage.setItem(userKey(), JSON.stringify(state));
-      document.body.dataset.theme = state.theme;
-      document.getElementById("themeName").textContent = state.theme.toUpperCase();
-      document.getElementById("tokenBadge").textContent = `${state.usedTokens.toLocaleString()} / ${state.tokenLimit.toLocaleString()}`;
-      document.getElementById("ttsBtn").textContent = state.voiceOn ? "🔊 Ovoz: ON" : "🔇 Ovoz: OFF";
+    function activeChat() {
+      return vault.chats.find(c => c.id === vault.activeChatId) || vault.chats[0];
     }
 
-    function renderPluginList() {
-      const box = document.getElementById("pluginList");
-      box.innerHTML = "";
-      state.plugins.forEach((p, idx) => {
-        const row = document.createElement("div");
-        row.className = "plugin-item";
-        row.innerHTML = `<div><strong>${p.name}</strong><div style="color:var(--muted);font-size:11px">${p.rule || ""}</div></div>`;
-        const btn = document.createElement("button");
-        btn.className = "btn";
-        btn.textContent = p.enabled ? "ON" : "OFF";
-        btn.onclick = () => {
-          state.plugins[idx].enabled = !state.plugins[idx].enabled;
-          document.getElementById("pluginsJson").value = JSON.stringify(state.plugins, null, 2);
-          saveState(); renderPluginList();
-        };
-        row.appendChild(btn);
-        box.appendChild(row);
-      });
+    function saveVault() {
+      vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(vault.tokenLimit) || TOKEN_CAP));
+      localStorage.setItem(userStorageKey(), JSON.stringify(vault));
+      document.body.dataset.theme = vault.theme;
+      document.getElementById("tokenBadge").textContent = `${vault.usedTokens.toLocaleString()} / ${vault.tokenLimit.toLocaleString()}`;
+      document.getElementById("ttsBtn").textContent = vault.voiceOn ? "🔊 Ovoz: ON" : "🔇 Ovoz: OFF";
+      document.getElementById("chatTitleShort").textContent = activeChat().title;
     }
 
-    function applyAuthUI() {
-      if (!session) { authScreen.classList.remove("hidden"); return; }
+    // Auth logic
+    const authScreen = document.getElementById("authScreen");
+    document.getElementById("authEnterBtn").onclick = async () => {
+      const name = document.getElementById("authName").value.trim();
+      const pass = document.getElementById("authPass").value;
+      const errEl = document.getElementById("authErr");
+      if (!name || pass.length < 4) { errEl.textContent = "Ism va kamida 4 belgili parol kiriting."; return; }
+      const users = getUsers();
+      const key = name.toLowerCase();
+      const passHash = await hashPass(pass);
+      if (users[key] && users[key].passHash !== passHash) {
+        errEl.textContent = "Parol noto‘g‘ri.";
+        return;
+      }
+      users[key] = { name, passHash };
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      session = { id: key, name };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      errEl.textContent = "";
+      applySession();
+    };
+    document.getElementById("authGuestBtn").onclick = () => {
+      session = { id: "guest", name: "Mehmon" };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      applySession();
+    };
+    document.getElementById("lockBtn").onclick = () => {
+      session = null; localStorage.removeItem(SESSION_KEY); applySession();
+    };
+
+    function applySession() {
+      if (!session) {
+        document.getElementById("authName").value = "";
+        document.getElementById("authPass").value = "";
+        authScreen.classList.remove("hidden");
+        return;
+      }
       authScreen.classList.add("hidden");
-      userTitle.textContent = `UzCreator · ${session.user}`;
-      state = loadState();
-      saveState();
+      document.getElementById("userTitle").textContent = `UzCreator · ${session.name}`;
+      vault = loadVault();
+      saveVault();
+      renderHistoryDrawer();
       renderChat();
     }
 
-    document.getElementById("loginSubmit").onclick = () => {
-      const u = document.getElementById("loginUser").value.trim();
-      const p = document.getElementById("loginPin").value.trim();
-      if (!u || p.length < 4) return alert("Login va kamida 4 belgili PIN kiriting.");
-      session = { user: u, ts: Date.now() };
-      localStorage.setItem("uzc_session_v6", JSON.stringify(session));
-      applyAuthUI();
+    // Drawer logic
+    const drawer = document.getElementById("drawer");
+    const drawerBackdrop = document.getElementById("drawerBackdrop");
+    const openDrawer = (open) => { drawer.classList.toggle("open", open); drawerBackdrop.classList.toggle("open", open); };
+    document.getElementById("menuBtn").onclick = () => { renderHistoryDrawer(); openDrawer(true); };
+    drawerBackdrop.onclick = () => openDrawer(false);
+
+    function renderHistoryDrawer() {
+      const q = document.getElementById("historySearch").value.trim().toLowerCase();
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      vault.chats
+        .filter(c => !q || c.title.toLowerCase().includes(q))
+        .forEach(c => {
+          const item = document.createElement("div");
+          item.className = `history-item ${c.id === vault.activeChatId ? "active" : ""}`;
+          const title = document.createElement("div");
+          title.className = "history-title";
+          title.textContent = c.title;
+          title.onclick = () => { vault.activeChatId = c.id; saveVault(); renderHistoryDrawer(); renderChat(); openDrawer(false); };
+
+          const del = document.createElement("button");
+          del.className = "mini"; del.textContent = "✕";
+          del.onclick = (e) => {
+            e.stopPropagation();
+            vault.chats = vault.chats.filter(x => x.id !== c.id);
+            if (!vault.chats.length) vault.chats = createDefaultVault().chats;
+            vault.activeChatId = vault.chats[0].id;
+            saveVault(); renderHistoryDrawer(); renderChat();
+          };
+          item.append(title, del);
+          list.appendChild(item);
+        });
+    }
+    document.getElementById("historySearch").oninput = renderHistoryDrawer;
+    document.getElementById("newChatBtn").onclick = () => {
+      const nc = { id: "chat_" + Date.now(), title: "Yangi chat", messages: [] };
+      vault.chats.unshift(nc);
+      vault.activeChatId = nc.id;
+      saveVault(); renderHistoryDrawer(); renderChat(); openDrawer(false);
     };
-    document.getElementById("guestBtn").onclick = () => {
-      session = { user: "guest", ts: Date.now() };
-      localStorage.setItem("uzc_session_v6", JSON.stringify(session));
-      applyAuthUI();
-    };
-    document.getElementById("lockBtn").onclick = () => { session = null; localStorage.removeItem("uzc_session_v6"); applyAuthUI(); };
+    document.querySelectorAll("[data-theme]").forEach(btn => {
+      btn.onclick = () => { vault.theme = btn.dataset.theme; saveVault(); };
+    });
+
+    // Claude-style lightweight Markdown renderer
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+    function renderMarkdown(raw) {
+      const blocks = raw.split(/```([\s\S]*?)```/g);
+      let html = "";
+      for (let i = 0; i < blocks.length; i++) {
+        if (i % 2 === 1) {
+          html += `<pre class="md-pre"><code>${escapeHtml(blocks[i].trim())}</code></pre>`;
+          continue;
+        }
+        const lines = blocks[i].split(/\n/);
+        let listItems = [];
+        const flushList = () => {
+          if (listItems.length) {
+            html += `<ul class="md-ul">${listItems.map(x => `<li>${x}</li>`).join("")}</ul>`;
+            listItems = [];
+          }
+        };
+        for (const line of lines) {
+          const t = line.trim();
+          if (!t || /^[-*_]{3,}$/.test(t)) { flushList(); continue; }
+          const fmt = escapeHtml(t.replace(/^#+\s*/, ""))
+            .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+            .replace(/\*(.+?)\*/g, "$1")
+            .replace(/`([^`]+)`/g, "<code style='background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:5px'>$1</code>");
+          if (/^[-*•]\s+/.test(t)) {
+            listItems.push(fmt.replace(/^[-*•]\s+/, ""));
+          } else {
+            flushList();
+            html += `<p class="md-p">${fmt}</p>`;
+          }
+        }
+        flushList();
+      }
+      return html;
+    }
 
     const chatEl = document.getElementById("chat");
     const inputEl = document.getElementById("input");
 
     function speak(text) {
-      if (!state.voiceOn || !("speechSynthesis" in window)) return;
+      if (!vault.voiceOn || !("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.slice(0, 320));
-      u.lang = /[a-zA-Z]{4,}/.test(text) && !/[ўғқҳ]/i.test(text) ? "en-US" : "uz-UZ";
+      const clean = text.replace(/[#*`_-]+/g, " ").slice(0, 320);
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = /[a-zA-Z]{4,}/.test(clean) && !/[ўғқҳ]/i.test(clean) ? "en-US" : "uz-UZ";
       window.speechSynthesis.speak(u);
     }
 
     function addBubble(role, text, isErr = false) {
       const el = document.createElement("div");
       el.className = `msg ${role === "user" ? "user" : "ai"} ${isErr ? "err" : ""}`;
-      el.innerHTML = `<div class="meta">${role === "user" ? "SIZ" : "UZCREATOR AI"}</div>`;
-      const body = document.createElement("div"); body.textContent = text;
+      el.innerHTML = `<div class="meta"><span>${role === "user" ? "SIZ" : "UZCREATOR AI"}</span></div>`;
+      const body = document.createElement("div");
+      if (role === "user" || isErr) body.textContent = text;
+      else body.innerHTML = renderMarkdown(text);
       el.appendChild(body);
+
+      if (role !== "user" && !isErr) {
+        const foot = document.createElement("div");
+        foot.className = "msg-foot";
+        const copy = document.createElement("button");
+        copy.className = "mini"; copy.textContent = "Nusxa";
+        copy.onclick = () => navigator.clipboard?.writeText(text);
+        const play = document.createElement("button");
+        play.className = "mini"; play.textContent = "🔊";
+        play.onclick = () => speak(text);
+        foot.append(copy, play);
+        el.appendChild(foot);
+      }
       chatEl.appendChild(el);
       chatEl.scrollTop = chatEl.scrollHeight;
     }
 
     function renderChat() {
+      const ch = activeChat();
       chatEl.innerHTML = "";
-      if (!state.history.length) {
-        addBubble("ai", "Tayyor. ⚙ API orqali Gemini API Key kiriting yoki Plugin & Param bo‘limidan internetdan plugin yuklang.");
+      if (!ch.messages.length) {
+        addBubble("ai", "Tayyor. Chapdagi **☰** menyudan chat tarixini ko‘rishingiz, **⚙ API** dan kalit ulashingiz yoki **30s Video** yaratishingiz mumkin.");
         return;
       }
-      state.history.forEach(m => addBubble(m.role, m.text, m.err));
+      ch.messages.forEach(m => addBubble(m.role, m.text, m.err));
     }
 
     function activePluginsPrompt() {
-      const active = state.plugins.filter(p => p && p.enabled && p.name);
+      const active = (vault.plugins || []).filter(p => p && p.enabled && p.name);
       return active.length ? "Active plugins: " + active.map(p => `${p.name}(${p.rule || ""})`).join("; ") : "";
     }
 
     async function sendPrompt(text, shouldSpeak = false) {
+      const ch = activeChat();
       const est = Math.max(120, Math.round(text.length * 4));
-      if (state.usedTokens + est > state.tokenLimit) {
-        addBubble("ai", `Token limiti (${state.tokenLimit.toLocaleString()}) tugadi.`, true);
+      if (vault.usedTokens + est > vault.tokenLimit) {
+        addBubble("ai", `Kunlik ${vault.tokenLimit.toLocaleString()} token limiti tugadi.`, true);
         return "";
       }
-      const cacheKey = `${state.model}:${state.temperature}:${text}`;
-      state.history.push({ role: "user", text });
+      if (ch.title === "Yangi chat") ch.title = text.slice(0, 32);
+      ch.messages.push({ role: "user", text });
       addBubble("user", text);
-      saveState();
+      saveVault(); renderHistoryDrawer();
 
-      if (responseCache.has(cacheKey)) {
-        const cached = responseCache.get(cacheKey);
-        state.history.push({ role: "ai", text: cached });
-        saveState(); addBubble("ai", cached);
+      const cacheKey = `${vault.model}:${vault.temperature}:${text}`;
+      if (cache.has(cacheKey)) {
+        const cached = cache.get(cacheKey);
+        ch.messages.push({ role: "ai", text: cached });
+        saveVault(); addBubble("ai", cached);
         return cached;
       }
 
@@ -401,16 +603,16 @@
       const t0 = performance.now();
 
       try {
-        const sys = `Sen UzCreator AI yordamchisisan. ${activePluginsPrompt()}`;
+        const sys = `Sen UzCreator AI (Claude uslubida aniq, tartibli va chuqur) yordamchisisan. ${activePluginsPrompt()}`;
         let reply = "", realTokens = 0;
 
-        if (state.endpoint) {
-          const res = await fetch(state.endpoint, {
+        if (vault.endpoint) {
+          const res = await fetch(vault.endpoint, {
             method: "POST", signal: activeController.signal,
-            headers: { "Content-Type": "application/json", ...(state.apiKey ? { Authorization: `Bearer ${state.apiKey}` } : {}) },
+            headers: { "Content-Type": "application/json", ...(vault.apiKey ? { Authorization: `Bearer ${vault.apiKey}` } : {}) },
             body: JSON.stringify({
-              model: state.model, temperature: state.temperature, top_p: state.topP,
-              messages: [{ role: "system", content: sys }, { role: "user", content: text }]
+              model: vault.model, temperature: vault.temperature, top_p: vault.topP,
+              messages: [{ role: "system", content: sys }, ...ch.messages.slice(-8).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }))]
             })
           });
           const data = await res.json();
@@ -418,16 +620,16 @@
           reply = data?.choices?.[0]?.message?.content || data?.reply || "";
           realTokens = Number(data?.usage?.total_tokens) || 0;
         } else {
-          if (!state.apiKey) throw new Error("Gemini API Key kiritilmagan (⚙ API).");
+          if (!vault.apiKey) throw new Error("Gemini API Key kiritilmagan (⚙ API).");
           const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(vault.model)}:generateContent?key=${encodeURIComponent(vault.apiKey)}`,
             {
               method: "POST", signal: activeController.signal,
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: sys }] },
-                generationConfig: { temperature: state.temperature, topP: state.topP },
-                contents: state.history.slice(-8).map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }))
+                generationConfig: { temperature: vault.temperature, topP: vault.topP },
+                contents: ch.messages.slice(-8).map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }))
               })
             }
           );
@@ -440,27 +642,40 @@
         typing.remove();
         document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`;
         reply = reply || "Javob bo‘sh.";
-        responseCache.set(cacheKey, reply);
-        const added = realTokens > 0 ? realTokens : (est + reply.length * 2);
-        state.usedTokens = Math.min(state.tokenLimit, state.usedTokens + added);
-        state.history.push({ role: "ai", text: reply });
-        saveState();
+        cache.set(cacheKey, reply);
+        vault.usedTokens = Math.min(vault.tokenLimit, vault.usedTokens + (realTokens || (est + reply.length * 2)));
+        ch.messages.push({ role: "ai", text: reply });
+        saveVault();
         addBubble("ai", reply);
         if (shouldSpeak) speak(reply);
         return reply;
       } catch (e) {
         typing.remove();
-        const hint = e.name === "AbortError"
-          ? "So‘rov to‘xtatildi."
-          : (e.message === "Failed to fetch"
-            ? "Failed to fetch: internet/VPN/DNS yoki Custom Endpoint CORS ni tekshiring."
-            : (e.message || "Xato."));
-        addBubble("ai", hint, true);
+        const msg = e.name === "AbortError" ? "So‘rov to‘xtatildi." : (e.message || "Tarmoq xatosi.");
+        addBubble("ai", msg, true);
         return "";
       }
     }
 
-    // Fetch plugins from internet
+    // Plugins from internet
+    function renderPluginList() {
+      const box = document.getElementById("pluginList");
+      box.innerHTML = "";
+      vault.plugins.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = "plugin-item";
+        row.innerHTML = `<div><strong>${escapeHtml(p.name)}</strong><div style="color:var(--muted);font-size:11px">${escapeHtml(p.rule || "")}</div></div>`;
+        const btn = document.createElement("button");
+        btn.className = "btn"; btn.textContent = p.enabled ? "ON" : "OFF";
+        btn.onclick = () => {
+          vault.plugins[idx].enabled = !vault.plugins[idx].enabled;
+          document.getElementById("pluginsJson").value = JSON.stringify(vault.plugins, null, 2);
+          saveVault(); renderPluginList();
+        };
+        row.appendChild(btn);
+        box.appendChild(row);
+      });
+    }
     document.getElementById("fetchPluginsBtn").onclick = async () => {
       const url = document.getElementById("pluginUrlInput").value.trim();
       if (!url) return alert("Plugin .json URL kiriting.");
@@ -470,67 +685,103 @@
         const data = await res.json();
         const list = Array.isArray(data) ? data : (Array.isArray(data?.plugins) ? data.plugins : null);
         if (!list) throw new Error("JSON massiv yoki {plugins:[...]} kutilgan.");
-        const normalized = list.filter(x => x && x.name).map(x => ({
-          name: String(x.name), enabled: x.enabled !== false, rule: String(x.rule || "")
-        }));
-        state.plugins = normalized;
-        state.pluginUrl = url;
-        document.getElementById("pluginsJson").value = JSON.stringify(state.plugins, null, 2);
-        saveState(); renderPluginList();
-        addBubble("ai", `${normalized.length} ta plugin internetdan yuklandi.`);
-      } catch (e) {
-        addBubble("ai", `Plugin yuklanmadi: ${e.message}`, true);
-      }
+        vault.plugins = list.filter(x => x && x.name).map(x => ({ name: String(x.name), enabled: x.enabled !== false, rule: String(x.rule || "") }));
+        vault.pluginUrl = url;
+        document.getElementById("pluginsJson").value = JSON.stringify(vault.plugins, null, 2);
+        saveVault(); renderPluginList();
+        addBubble("ai", `${vault.plugins.length} ta plugin yuklandi.`);
+      } catch (e) { addBubble("ai", `Plugin xatosi: ${e.message}`, true); }
+    };
+    document.getElementById("savePluginsBtn").onclick = () => {
+      vault.temperature = Math.min(2, Math.max(0, Number(tempInput.value) || 0.7));
+      vault.topP = Math.min(1, Math.max(0.1, Number(topPInput.value) || 0.95));
+      try {
+        const parsed = JSON.parse(pluginsJson.value);
+        if (!Array.isArray(parsed)) throw new Error("Massiv emas");
+        vault.plugins = parsed.filter(x => x && x.name);
+      } catch { return alert("Plugin JSON noto‘g‘ri."); }
+      saveVault(); renderPluginList();
+      addBubble("ai", "Pluginlar saqlandi.");
     };
 
-    // Live voice
+    // Live Voice
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     let rec = null, liveOn = false;
     const liveStateEl = document.getElementById("liveState");
     document.getElementById("liveBtn").onclick = () => {
-      if (!SpeechRec) { liveStateEl.textContent = "WebView ovozsiz"; addBubble("ai", "Bu WebView SpeechRecognition qo‘llamaydi.", true); return; }
+      if (!SpeechRec) { liveStateEl.textContent = "WebView ovozsiz"; addBubble("ai", "WebView ovozni qo‘llamaydi. Klaviatura mikrofonidan foydalaning.", true); return; }
       if (liveOn) { liveOn = false; rec?.stop(); liveStateEl.textContent = "To‘xtatildi"; return; }
       rec = new SpeechRec(); rec.lang = "uz-UZ"; liveOn = true; liveStateEl.textContent = "Tinglayapman...";
       rec.onresult = async (ev) => {
         const heard = ev.results[ev.results.length - 1][0].transcript;
-        liveStateEl.textContent = "Javob...";
         await sendPrompt(heard, true);
-        if (liveOn) { liveStateEl.textContent = "Tinglayapman..."; rec.start(); }
+        if (liveOn) rec.start();
       };
       rec.onerror = () => { liveOn = false; liveStateEl.textContent = "Mikrofon xato"; };
       rec.start();
     };
     document.getElementById("stopBtn").onclick = () => { activeController?.abort(); window.speechSynthesis?.cancel(); liveStateEl.textContent = "To‘xtatildi"; };
-    document.getElementById("ttsBtn").onclick = () => { state.voiceOn = !state.voiceOn; saveState(); };
+    document.getElementById("ttsBtn").onclick = () => { vault.voiceOn = !vault.voiceOn; saveVault(); };
 
-    // 30s Video
+    // 30s Video Studio (Clean scenes + robust recorder)
     const canvas = document.getElementById("videoCanvas");
     const ctx = canvas.getContext("2d");
     let videoBlob = null;
-    function drawScene(topic, sceneText, sec, total = 30) {
+
+    function pickMime() {
+      const candidates = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+      return candidates.find(m => window.MediaRecorder?.isTypeSupported?.(m)) || "";
+    }
+
+    function cleanScenes(raw, topic) {
+      return raw
+        .replace(/```[\s\S]*?```/g, "")
+        .split(/\n+/)
+        .map(s => s.replace(/^[\s\-*•#0-9.)]+/, "").replace(/\*\*/g, "").trim())
+        .filter(s => s.length > 4 && !/^[-_=]+$/.test(s))
+        .slice(0, 3);
+    }
+
+    function drawScene(topic, text, sec, total = 30) {
       const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       g.addColorStop(0, "#07131d"); g.addColorStop(0.55, "#0e4b66"); g.addColorStop(1, "#1e293b");
       ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#f59e0b"; ctx.font = "700 26px sans-serif"; ctx.fillText(`UzCreator AI • 30s (${sec}/${total}s)`, 44, 66);
-      ctx.fillStyle = "#fff"; ctx.font = "800 42px sans-serif"; ctx.fillText(topic.slice(0, 38), 44, 180);
-      ctx.fillStyle = "#bae6fd"; ctx.font = "500 30px sans-serif"; ctx.fillText(sceneText.slice(0, 74), 44, 285);
-      ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(44, 485, 872, 14);
-      ctx.fillStyle = "#f59e0b"; ctx.fillRect(44, 485, 872 * (sec / total), 14);
+      ctx.fillStyle = "#f59e0b"; ctx.font = "700 32px sans-serif";
+      ctx.fillText(`UzCreator AI • 30s Studio (${sec}/${total}s)`, 60, 90);
+      ctx.fillStyle = "#fff"; ctx.font = "800 54px sans-serif";
+      ctx.fillText(topic.slice(0, 40), 60, 220);
+      ctx.fillStyle = "#bae6fd"; ctx.font = "500 38px sans-serif";
+      const words = text.split(" ");
+      let line = "", y = 340;
+      for (const w of words) {
+        const test = line + w + " ";
+        if (ctx.measureText(test).width > 1140) { ctx.fillText(line, 60, y); line = w + " "; y += 54; }
+        else line = test;
+      }
+      ctx.fillText(line.slice(0, 90), 60, y);
+      ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(60, 645, 1160, 16);
+      ctx.fillStyle = "#f59e0b"; ctx.fillRect(60, 645, 1160 * (sec / total), 16);
     }
+
     document.getElementById("gen30Btn").onclick = async () => {
       const topic = inputEl.value.trim() || "IELTS 7+ & Creator Life";
       const st = document.getElementById("videoStatus");
-      const mime = MediaRecorder.isTypeSupported?.("video/webm;codecs=vp8") ? "video/webm;codecs=vp8" : "video/webm";
-      if (!window.MediaRecorder) { st.textContent = "MediaRecorder yo‘q"; return; }
-      st.textContent = "Ssenariy...";
-      const script = await sendPrompt(`"${topic}" uchun 30 soniyalik videoga 3 ta qisqa sahna matni yoz.`, false);
-      const scenes = (script || topic).split(/\n+/).filter(Boolean).slice(0, 3);
-      while (scenes.length < 3) scenes.push(topic);
+      if (!window.MediaRecorder || !canvas.captureStream) { st.textContent = "Video eksport qo‘llanmaydi"; return; }
+      st.textContent = "Ssenariy yozilmoqda...";
+      const script = await sendPrompt(`"${topic}" mavzusida 30 soniyalik video uchun 3 ta qisqa sahna matni yoz (faqat 3 qator, belgisiz).`, false);
+      const scenes = cleanScenes(script || topic, topic);
+      while (scenes.length < 3) scenes.push(`${topic} — ${scenes.length + 1}-qism`);
+
+      const mime = pickMime();
       const chunks = [];
-      const recVid = new MediaRecorder(canvas.captureStream(15), { mimeType: mime });
-      recVid.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-      recVid.onstop = () => { videoBlob = chunks.length ? new Blob(chunks, { type: "video/webm" }) : null; st.textContent = videoBlob ? "Tayyor!" : "Eksport bo‘sh"; };
-      recVid.start();
+      const stream = canvas.captureStream(15);
+      const recVid = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      recVid.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recVid.onstop = () => {
+        videoBlob = chunks.length ? new Blob(chunks, { type: recVid.mimeType || "video/webm" }) : null;
+        st.textContent = videoBlob ? `Tayyor (${Math.round(videoBlob.size / 1024)} KB) — ⬇ WebM bosing` : "Kadrlar bo‘sh";
+      };
+      recVid.start(500);
       for (let s = 1; s <= 30; s++) {
         drawScene(topic, scenes[Math.min(2, Math.floor((s - 1) / 10))], s, 30);
         st.textContent = `Render: ${s}/30s`;
@@ -540,66 +791,60 @@
     };
     document.getElementById("dlVideoBtn").onclick = () => {
       if (!videoBlob) return alert("Avval 30s Video yarating.");
+      const ext = videoBlob.type.includes("mp4") ? "mp4" : "webm";
       const a = document.createElement("a");
       a.href = URL.createObjectURL(videoBlob);
-      a.download = "uzcreator-30s.webm"; a.click();
+      a.download = `uzcreator-30s.${ext}`;
+      a.click();
     };
 
-    // Tabs & Panels
-    const panels = { themes: themePanel, video: videoPanel, plugins: pluginPanel };
+    // Tabs & Modal
+    const videoPanel = document.getElementById("videoPanel");
+    const pluginPanel = document.getElementById("pluginPanel");
     document.querySelectorAll(".tab").forEach(b => {
       b.onclick = () => {
         document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
         b.classList.add("active");
-        Object.values(panels).forEach(p => p.classList.remove("show"));
-        if (panels[b.dataset.mode]) panels[b.dataset.mode].classList.add("show");
+        videoPanel.classList.toggle("show", b.dataset.mode === "video");
+        pluginPanel.classList.toggle("show", b.dataset.mode === "plugins");
         if (b.dataset.mode === "plugins") {
-          tempInput.value = state.temperature; topPInput.value = state.topP;
-          pluginUrlInput.value = state.pluginUrl || "";
-          pluginsJson.value = JSON.stringify(state.plugins, null, 2);
+          tempInput.value = vault.temperature; topPInput.value = vault.topP;
+          pluginUrlInput.value = vault.pluginUrl || "";
+          pluginsJson.value = JSON.stringify(vault.plugins, null, 2);
           renderPluginList();
         }
-        if (b.dataset.mode === "ielts") { inputEl.value = "IELTS Writing Task 2 essayimni Band 7.5 mezonida tekshir: "; inputEl.focus(); }
+        if (b.dataset.mode === "ielts") {
+          inputEl.value = "IELTS Writing Task 2 essayimni Band 7.5+ mezonida tekshir va qayta yoz: ";
+          inputEl.focus();
+        }
       };
     });
-    document.querySelectorAll("[data-set-theme]").forEach(c => { c.onclick = () => { state.theme = c.dataset.setTheme; saveState(); }; });
 
-    document.getElementById("savePluginsBtn").onclick = () => {
-      state.temperature = Math.min(2, Math.max(0, Number(tempInput.value) || 0.7));
-      state.topP = Math.min(1, Math.max(0.1, Number(topPInput.value) || 0.95));
-      try {
-        const parsed = JSON.parse(pluginsJson.value);
-        if (!Array.isArray(parsed)) throw new Error("Massiv emas");
-        state.plugins = parsed.filter(x => x && x.name);
-      } catch { return alert("Plugin JSON noto‘g‘ri."); }
-      saveState(); renderPluginList();
-      addBubble("ai", "Pluginlar va parametrlar saqlandi.");
-    };
-
-    // API Modal
     const modal = document.getElementById("modal");
     document.getElementById("settingsBtn").onclick = () => {
-      apiKeyInput.value = state.apiKey; endpointInput.value = state.endpoint;
-      modelInput.value = state.model; limitInput.value = Math.min(TOKEN_CAP, state.tokenLimit);
+      apiKeyInput.value = vault.apiKey; endpointInput.value = vault.endpoint;
+      modelInput.value = vault.model; limitInput.value = Math.min(TOKEN_CAP, vault.tokenLimit);
       modal.classList.add("open");
     };
     document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
     document.getElementById("saveApiBtn").onclick = () => {
-      state.apiKey = apiKeyInput.value.trim();
-      state.endpoint = endpointInput.value.trim();
-      state.model = modelInput.value.trim() || DEFAULT_MODEL;
-      state.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
-      saveState(); modal.classList.remove("open");
+      vault.apiKey = apiKeyInput.value.trim();
+      vault.endpoint = endpointInput.value.trim();
+      vault.model = modelInput.value.trim() || DEFAULT_MODEL;
+      vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
+      saveVault(); modal.classList.remove("open");
     };
 
     document.getElementById("form").onsubmit = (e) => {
       e.preventDefault(); const t = inputEl.value.trim(); if (!t) return;
-      inputEl.value = ""; sendPrompt(t, state.voiceOn);
+      inputEl.value = ""; sendPrompt(t, vault.voiceOn);
     };
-    document.getElementById("clearBtn").onclick = () => { state.history = []; saveState(); renderChat(); };
+    document.getElementById("clearChatBtn").onclick = () => {
+      activeChat().messages = []; saveVault(); renderChat();
+    };
 
-    drawScene("UzCreator AI", "30s Video Studio tayyor", 8, 30);
-    applyAuthUI();
+    drawScene("UzCreator AI", "30s Video Studio tayyor", 10, 30);
+    applySession();
   </script>
 </body>
 </html>
