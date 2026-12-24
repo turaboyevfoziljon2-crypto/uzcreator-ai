@@ -3,332 +3,223 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>UzCreator AI</title>
+<title>UzCreator AI — Studio</title>
 <style>
-:root{--bg:#0a1a29;--bar:#0e2334;--card:#17374f;--line:#294a63;--text:#f0f9ff;--muted:#9ec0d4;--blue:#0ea5e9;--gold:#f59e0b;--lift:84px}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--text);font:15px/1.6 system-ui,sans-serif}
-button,input,select,textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
-.gold{background:var(--gold);color:#07131d;border:0;font-weight:800}
-.red{background:#3b2030;border-color:#8f2f3b}
-.app{height:100dvh;max-width:900px;margin:auto;display:flex;flex-direction:column;padding-bottom:var(--lift)}
-header{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--bar)}
-.logo{width:40px;height:40px;border:1px solid var(--gold);border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
-.brand{flex:1;min-width:0}
-.brand b,.brand small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand small{color:var(--muted)}
-nav{display:flex;gap:8px;padding:8px 14px;overflow-x:auto;border-block:1px solid var(--line)}
-nav button{border-radius:99px;white-space:nowrap;font-weight:600}
-.on{background:var(--blue);border-color:var(--blue)}
-#chat,#param{flex:1;overflow-y:auto;padding:14px}
-#chat{display:flex;flex-direction:column;gap:12px}
-#param label{display:block;margin-bottom:10px;color:var(--muted)}
-#param input,#param select,#param textarea{display:block;width:100%}
-.msg{max-width:92%;align-self:flex-start;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:12px 16px;overflow-wrap:anywhere}
-.msg.user{align-self:flex-end;background:#0b76a0}
-.msg.err{background:#4a1d24;border-color:#b33440}
-.meta{display:flex;justify-content:space-between;gap:16px;font-size:12px;font-weight:700;color:var(--muted)}
+body{background:linear-gradient(160deg,#07131d,#0c2233);color:#f0f9ff;font:15px/1.6 system-ui,sans-serif}
+button,select,textarea{font:inherit;color:inherit;background:#17374f;border:1px solid #294a63;border-radius:14px;padding:8px 12px}
+.app{height:100dvh;max-width:900px;margin:auto;display:flex;flex-direction:column;padding-bottom:84px}
+header,nav,#form{display:flex;gap:8px;padding:10px 12px;align-items:center}
+header,footer{background:#0e2334}
+.logo{width:40px;height:40px;display:grid;place-items:center;border:1px solid #f59e0b;border-radius:12px;font-weight:800;font-size:20px;flex:none}
+.brand{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+.brand b,.brand small{display:block;overflow:hidden;text-overflow:ellipsis}
+.brand small{color:#9ec0d4}
+nav{border-block:1px solid #294a63}
+nav button{border-radius:99px;font-weight:600}
+.on{background:#0ea5e9}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:92%;align-self:flex-start;background:#0e2334;border:1px solid #294a63;border-radius:22px;padding:11px 15px;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:#0b76a0}
+.msg small{display:block;font-weight:700;color:#9ec0d4}
 .body{white-space:pre-wrap}
-.body pre{background:#040c13;padding:10px;border-radius:10px;overflow-x:auto}
 .msg img{display:block;max-width:100%;border-radius:12px}
-.mini{font-size:12px;padding:4px 10px;margin:6px 6px 0 0;color:var(--muted)}
-footer{background:var(--bar);padding:10px 14px;border-top:1px solid var(--line)}
+.msg button{font-size:12px;padding:3px 10px;margin-top:6px}
+footer{padding:8px 12px 0}
 .chips{display:flex;gap:6px;overflow-x:auto}
-.chips button{white-space:nowrap;font-size:13px;padding:6px 10px}
-#status{font-size:12px;color:var(--muted);margin:4px 0}
-#form{display:flex;gap:8px;align-items:flex-end}
+.chips button{white-space:nowrap;font-size:13px}
+#status{font-size:12px;color:#9ec0d4;margin-top:4px}
+#form{padding:8px 0;align-items:flex-end}
 textarea{flex:1;min-width:0;resize:none}
-#drawer{position:fixed;inset:0 auto 0 0;width:min(84vw,320px);background:var(--bar);padding:12px;overflow-y:auto;z-index:5;border-right:1px solid var(--line)}
-#drawer button{display:block;width:100%;margin-bottom:6px;text-align:left}
-#auth{min-height:100dvh;display:grid;place-content:center}
-#authForm{display:grid;gap:10px;width:min(360px,90vw)}
+#send{background:#f59e0b;color:#07131d;font-weight:800;border:0}
+#panel{padding:14px;flex:1;overflow-y:auto}
+#panel button,#panel select{display:block;width:100%;margin-bottom:8px;text-align:left}
 </style>
 </head>
 <body>
-<section id="auth"><form id="authForm">
-  <h2>UzCreator AI Kirish</h2>
-  <input id="login" placeholder="Login" required minlength="3">
-  <input id="pass" type="password" placeholder="Parol (kamida 6 belgi)" required minlength="6">
-  <button class="gold">Kirish / Ro‘yxatdan o‘tish</button>
-  <div id="authErr"></div>
-</form></section>
-
-<div class="app" id="app" hidden>
+<div class="app">
   <header>
     <button id="menu" aria-label="Tarix">☰</button>
     <div class="logo">U</div>
-    <div class="brand"><b id="title"></b><small id="badge"></small></div>
-    <button data-tab="param">⚙ API</button>
-    <button class="red" id="out">Chiqish</button>
+    <div class="brand"><b id="title">UzCreator AI</b><small id="badge"></small></div>
+    <button id="out">Chiqish</button>
   </header>
-  <nav><button data-tab="image">Rasm AI</button><button data-tab="chat" class="on">AI Chat</button><button data-tab="param">Param</button></nav>
+  <nav><button id="imgTab">Rasm AI</button><button id="chatTab" class="on">AI Chat</button><button id="paramTab">Param</button></nav>
   <main id="chat"></main>
-  <main id="param" hidden>
-    <label>Chat xizmati<select id="provider"><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option></select></label>
-    <label>Gemini API kaliti<input id="gkey" type="password"></label>
-    <label>Gemini modeli<input id="gmodel"></label>
-    <label>Gemini rasm modeli (pullik)<input id="imodel"></label>
-    <label>OpenRouter kaliti<input id="okey" type="password"></label>
-    <label>OpenRouter modeli<input id="omodel"></label>
-    <label>AI roli<select id="role"><option value="">Standart</option><option value="Sen tajribali dasturchisan.">Dasturchi</option><option value="Sen ijodiy rejissyor va ssenariynavissan.">Ijodkor</option><option value="Juda qisqa javob ber.">Qisqa</option></select></label>
-    <label>Qo‘shimcha ko‘rsatma (plugin)<textarea id="extra" rows="3"></textarea></label>
-    <label>Rasm formati<select id="ratio"><option>1:1</option><option>16:9</option><option>9:16</option></select></label>
-    <button class="gold" id="saveCfg">Saqlash</button>
-  </main>
+  <main id="panel" hidden></main>
   <footer>
     <div class="chips">
-      <button data-tpl="Manga uslubida rasm: ">🎨 Manga</button>
-      <button data-tpl="Zamonaviy poster: ">🖼️ Poster</button>
-      <button data-tpl="Kod yozib ber: ">💻 Kod</button>
-      <button id="attach">📎 Fayl</button>
-      <button id="web">🌐 Qidiruv</button>
+      <button data-t="Manga uslubida: ">🎨 Manga</button>
+      <button data-t="Zamonaviy poster: ">🖼️ Poster</button>
+      <button data-t="Kod yozib ber: ">💻 Kod</button>
+      <button data-t="30 soniyalik video ssenariy yoz: ">🎬 Ssenariy</button>
+      <button data-t="Quyidagi matnni ingliz tiliga tarjima qil: ">🌐 Tarjima</button>
+      <button data-t="Quyidagi matnni qisqacha xulosa qil: ">📝 Xulosa</button>
+      <button data-t="Quyidagi matnning imlo xatolarini tuzat: ">✅ Imlo</button>
+      <button id="mic">🎤 Ovoz</button>
+      <button id="speak">🔊 O‘qish</button>
+      <button id="copyAll">📋 Chatni nusxalash</button>
+      <button id="theme">🌓 Mavzu</button>
+      <button id="font">🔠 Shrift</button>
       <button id="clear">Tozalash</button>
     </div>
-    <input id="file" type="file" accept="image/*,application/pdf,.txt,.html,.js,.css,.json" hidden>
     <div id="status">Chat rejimi faol</div>
-    <form id="form"><textarea id="input" rows="2" placeholder="Rasm prompti yoki xabar yozing..."></textarea><button class="gold" id="send">Yaratish</button></form>
+    <form id="form"><textarea id="input" rows="2" placeholder="Rasm prompti yoki xabar yozing..."></textarea><button id="send">Yaratish</button></form>
   </footer>
 </div>
-<aside id="drawer" hidden></aside>
-
+<script src="https://js.puter.com/v2/"></script>
 <script>
 const $ = id => document.getElementById(id);
 const LIMIT = 100000;
-const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/";
-const DEF = { provider: "gemini", gkey: "", gmodel: "gemini-3.8-flash", imodel: "gemini-3.1-flash-image", okey: "", omodel: "openrouter/free", role: "", extra: "", ratio: "1:1" };
-let user, db, tab = "chat", web = false, file = null, ctrl = null;
+const today = new Date().toLocaleDateString("en-CA");
+let db = { chats: [], used: 0, day: today, model: "openai/gpt-5.4-nano", theme: 0, size: 15 };
+try { db = { ...db, ...JSON.parse(localStorage.getItem("uz_fast")) }; } catch {}
+if (db.day !== today) { db.day = today; db.used = 0; }
+if (!db.chats.length) db.chats.push({ title: "Yangi chat", msgs: [] });
+let chat = db.chats[0], mode = "chat", busy = false, stop = false;
 
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = () => {
-  try { localStorage.setItem("uz3:" + user, JSON.stringify(db, (k, v) => k === "img" || k === "file" ? undefined : v)); }
-  catch { $("status").textContent = "Xotira to‘lgan, chat saqlanmadi"; }
-};
-const chat = () => db.chats.find(c => c.id === db.active);
-const day = () => new Date().toLocaleDateString("en-CA");
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const md = s => s.split(/```(?:[\w+#-]*\n)?([\s\S]*?)(?:```|$)/g).map((p, i) =>
-  i % 2 ? `<pre><code>${esc(p)}</code></pre>` : esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")).join("");
-
-function newChat() {
-  const c = { id: String(Date.now()), title: "Yangi chat", msgs: [] };
-  db.chats.unshift(c); db.chats.length = Math.min(db.chats.length, 30); db.active = c.id;
-}
-function badge() {
-  if (db.day !== day()) { db.day = day(); db.used = 0; }
+function save() {
+  try { localStorage.setItem("uz_fast", JSON.stringify(db)); } catch {}
   $("badge").textContent = `${db.used.toLocaleString()} / ${LIMIT.toLocaleString()} token`;
 }
-function button(label, fn) {
+function button(text, fn) {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "mini"; b.textContent = label; b.onclick = fn;
+  b.type = "button"; b.textContent = text; b.onclick = fn;
   return b;
 }
-function render() {
-  const list = chat().msgs;
-  $("chat").replaceChildren(...(list.length ? list : [{ role: "ai", text: "Tayyor. ⚙ API bo‘limiga Gemini kalitini kiriting." }]).map((m, i) => {
-    const el = document.createElement("div");
-    el.className = `msg ${m.role} ${m.err ? "err" : ""}`;
-    el.innerHTML = `<div class="meta"><span>${m.role === "user" ? "SIZ" : "UZCREATOR AI"}</span><span>${esc(m.model || "")}</span></div><div class="body">${md(m.text || "…")}</div>`;
-    if (m.img) {
-      const img = new Image(), a = document.createElement("a");
-      img.src = a.href = m.img; a.download = "uzcreator.png"; a.textContent = "Rasmni yuklab olish"; a.style.color = "#7dd3fc";
-      el.append(img, a);
-    }
-    if (m.role === "ai" && list.length) {
-      el.append(button("Nusxa", () => navigator.clipboard?.writeText(m.text)));
-      if (i === list.length - 1) el.append(button("Qayta", () => { if (!ctrl) { list.pop(); run(); } }));
-    }
-    return el;
-  }));
+const copy = text => navigator.clipboard?.writeText(text).then(() => status("Nusxalandi"));
+const status = t => $("status").textContent = t;
+function add(role, text, done) {
+  const el = document.createElement("div"), who = document.createElement("small"), body = document.createElement("div");
+  el.className = "msg " + (role === "user" ? "user" : "");
+  who.textContent = role === "user" ? "SIZ" : "UZCREATOR AI";
+  body.className = "body"; body.textContent = text;
+  el.append(who, body);
+  if (done && role !== "user") el.append(button("Nusxa", () => copy(text)));
+  $("chat").append(el);
   $("chat").scrollTop = $("chat").scrollHeight;
-  badge();
+  return { el, body };
 }
-
-async function post(url, headers, body, signal) {
-  const res = await fetch(url, { method: "POST", signal, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
-  if (res.ok) return res;
-  const e = await res.json().catch(() => ({}));
-  throw Object.assign(new Error(e.error?.message || "Server xatosi: " + res.status), { status: res.status });
+function render() {
+  $("chat").replaceChildren();
+  if (!chat.msgs.length) add("assistant", "Salom! Savol yozing.");
+  chat.msgs.forEach(m => add(m.role, m.content, true));
 }
-async function sse(res, onData) {
-  const reader = res.body.getReader(), dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    const lines = (buf += dec.decode(value, { stream: true })).split("\n");
-    buf = lines.pop();
-    for (const l of lines) {
-      if (!l.startsWith("data:")) continue;
-      let d; try { d = JSON.parse(l.slice(5)); } catch { continue; }
-      if (d.error) throw new Error(d.error.message);
-      onData(d);
-    }
-  }
+function show(m) {
+  const panel = m === "param" || m === "history";
+  $("panel").hidden = !panel;
+  $("chat").hidden = panel;
+  document.querySelector("footer").hidden = panel;
+  if (!panel) mode = m;
+  $("chatTab").classList.toggle("on", m === "chat");
+  $("imgTab").classList.toggle("on", m === "image");
+  $("paramTab").classList.toggle("on", m === "param");
+  status(mode === "image" ? "Rasm rejimi faol" : "Chat rejimi faol");
 }
-
-async function run() {
-  const c = chat(), cfg = db.cfg, last = c.msgs[c.msgs.length - 1];
-  const isImg = last.kind === "image", gem = isImg || cfg.provider === "gemini";
-  const key = gem ? cfg.gkey : cfg.okey;
-  const reply = { role: "ai", text: "", kind: last.kind, model: isImg ? cfg.imodel : gem ? cfg.gmodel : cfg.omodel };
-  const history = c.msgs.filter(m => !m.err && m.kind !== "image").slice(-10);
-  c.msgs.push(reply); render();
-  const out = c.msgs.length && $("chat").lastChild.querySelector(".body");
-  const ac = ctrl = new AbortController();
-  let timer, used = 0;
-  const alive = () => { clearTimeout(timer); timer = setTimeout(() => ac.abort(), 90000); };
-  $("send").textContent = "To‘xtatish";
+function paint() {
+  const themes = ["#07131d,#0c2233", "#140f26,#2a1b4a", "#051618,#0b2b2e", "#000,#111827"];
+  document.body.style.background = `linear-gradient(160deg,${themes[db.theme]})`;
+  document.body.style.fontSize = db.size + "px";
+}
+async function userName() {
   try {
-    if (!key) throw new Error("API kalit yo‘q. ⚙ API bo‘limiga kiriting.");
-    badge();
-    if (db.used >= LIMIT) throw new Error("Bugungi 100 000 token limiti tugadi.");
-    alive();
-    const system = `Sen UzCreator AI yordamchisisan. Foydalanuvchi tilida javob ber. ${cfg.role} ${cfg.extra}`;
-    const parts = m => [{ text: m.text }, ...(m.file ? [{ inlineData: m.file }] : [])];
-    const head = { "x-goog-api-key": key };
-    if (isImg) {
-      const res = await post(GEMINI + cfg.imodel + ":generateContent", head, {
-        contents: [{ role: "user", parts: parts(last) }],
-        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: cfg.ratio } }
-      }, ac.signal);
-      const d = await res.json();
-      const p = d.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-      used = d.usageMetadata?.totalTokenCount || 0;
-      if (!p) throw new Error("Rasm qaytmadi. Boshqa prompt yozing.");
-      reply.img = `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`;
-      reply.text = "Rasm tayyor.";
-    } else if (gem) {
-      const body = {
-        systemInstruction: { parts: [{ text: system }] },
-        contents: history.map(m => ({ role: m.role === "user" ? "user" : "model", parts: parts(m) })),
-        generationConfig: { maxOutputTokens: 8192 },
-        ...(web && { tools: [{ google_search: {} }] })
-      };
-      const url = m => GEMINI + m + ":streamGenerateContent?alt=sse";
-      let res;
-      try { res = await post(url(cfg.gmodel), head, body, ac.signal); }
-      catch (e) {
-        if (![404, 429, 503].includes(e.status)) throw e;
-        reply.model = "gemini-3.5-flash-lite";
-        res = await post(url(reply.model), head, body, ac.signal);
-      }
-      await sse(res, d => {
-        alive();
-        for (const p of d.candidates?.[0]?.content?.parts || []) if (p.text && !p.thought) reply.text += p.text;
-        used = d.usageMetadata?.totalTokenCount || used;
-        out.innerHTML = md(reply.text);
-      });
-    } else {
-      const res = await post("https://openrouter.ai/api/v1/chat/completions", { Authorization: "Bearer " + key }, {
-        model: cfg.omodel, stream: true, max_tokens: 4000,
-        messages: [{ role: "system", content: system }, ...history.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }))]
-      }, ac.signal);
-      await sse(res, d => {
-        alive();
-        reply.text += d.choices?.[0]?.delta?.content || "";
-        used = d.usage?.total_tokens || used;
-        out.innerHTML = md(reply.text);
-      });
-    }
-    if (!reply.text) throw new Error("Javob kelmadi.");
-    used = used || Math.ceil((history.reduce((n, m) => n + m.text.length, 0) + reply.text.length) / 3);
-  } catch (e) {
-    reply.err = true;
-    reply.text += "\n" + (ac.signal.aborted ? "To‘xtatildi yoki vaqt tugadi." : e.message);
-  } finally {
-    clearTimeout(timer);
-    db.used += used;
-    ctrl = null;
-    $("send").textContent = "Yaratish";
-    save(); render();
-  }
+    if (window.puter?.auth.isSignedIn()) $("title").textContent = "UzCreator · " + (await puter.auth.getUser()).username;
+  } catch {}
 }
 
-function setTab(t) {
-  tab = t;
-  document.querySelectorAll("nav [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  $("param").hidden = t !== "param";
-  $("chat").hidden = t === "param";
-  document.querySelector("footer").hidden = t === "param";
-  $("status").textContent = t === "image" ? "Rasm rejimi faol" : "Chat rejimi faol";
-}
-function drawer() {
-  $("drawer").replaceChildren(
-    button("✕ Yopish", () => $("drawer").hidden = true),
-    button("+ Yangi chat", () => { if (ctrl) return; newChat(); save(); render(); $("drawer").hidden = true; }),
-    ...db.chats.map(c => button(c.title, () => { if (ctrl) return; db.active = c.id; save(); render(); $("drawer").hidden = true; }))
+$("paramTab").onclick = () => {
+  const s = document.createElement("select");
+  [["openai/gpt-5.4-nano", "Tez (GPT-5.4 nano)"], ["anthropic/claude-sonnet-5-5", "Kuchli (Claude Sonnet 5.5)"]]
+    .forEach(([v, n]) => s.add(new Option(n, v, false, v === db.model)));
+  s.onchange = () => { db.model = s.value; save(); show("chat"); };
+  $("panel").replaceChildren(s);
+  show("param");
+};
+$("menu").onclick = () => {
+  if (busy) return;
+  const open = c => { chat = c; render(); show("chat"); };
+  $("panel").replaceChildren(
+    button("+ Yangi chat", () => { const c = { title: "Yangi chat", msgs: [] }; db.chats.unshift(c); db.chats.length = Math.min(db.chats.length, 20); save(); open(c); }),
+    ...db.chats.map(c => button(c.title, () => open(c)))
   );
-  $("drawer").hidden = false;
-}
+  show("history");
+};
 
-function start(name) {
-  user = name;
-  db = read("uz3:" + user, { chats: [], used: 0, day: day(), cfg: {} });
-  db.cfg = { ...DEF, ...db.cfg };
-  if (!chat()) newChat();
-  for (const k in DEF) $(k).value = db.cfg[k];
-  $("auth").hidden = true; $("app").hidden = false;
-  $("title").textContent = "UzCreator · " + user;
-  render();
-}
-async function hash(s) {
-  if (crypto.subtle) return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].join(".");
-  let h = 2166136261;
-  for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return "f" + (h >>> 0);
-}
-
-$("authForm").onsubmit = async e => {
+$("form").onsubmit = async e => {
   e.preventDefault();
-  const name = $("login").value.trim().toLowerCase();
-  const h = await hash(name + ":" + $("pass").value);
-  const old = read("uz3pw:" + name, null);
-  if (old && old !== h) return $("authErr").textContent = "Parol noto‘g‘ri.";
-  localStorage.setItem("uz3pw:" + name, JSON.stringify(h));
-  localStorage.setItem("uz3user", JSON.stringify(name));
-  $("pass").value = "";
-  start(name);
-};
-$("out").onclick = () => { localStorage.removeItem("uz3user"); location.reload(); };
-$("menu").onclick = drawer;
-document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => setTab(b.dataset.tab));
-document.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { $("input").value = b.dataset.tpl + $("input").value; $("input").focus(); });
-$("web").onclick = () => { web = !web; $("web").classList.toggle("on", web); };
-$("attach").onclick = () => $("file").click();
-$("file").onchange = () => {
-  const f = $("file").files[0];
-  $("file").value = "";
-  if (!f) return;
-  if (f.size > 4e6) return $("status").textContent = "Fayl 4 MB dan kichik bo‘lsin";
-  const media = f.type.startsWith("image/") || f.type === "application/pdf";
-  const r = new FileReader();
-  r.onload = () => {
-    if (media) file = { mimeType: f.type, data: r.result.split(",")[1] };
-    else $("input").value += "\n" + r.result.slice(0, 30000);
-    $("status").textContent = "Biriktirildi: " + f.name;
-  };
-  media ? r.readAsDataURL(f) : r.readAsText(f);
-};
-$("clear").onclick = () => { if (ctrl) return; chat().msgs = []; save(); render(); };
-$("saveCfg").onclick = () => {
-  for (const k in DEF) db.cfg[k] = $(k).value.trim() || (["gkey", "okey", "role", "extra"].includes(k) ? "" : DEF[k]);
-  save(); setTab("chat");
-};
-$("form").onsubmit = e => {
-  e.preventDefault();
-  if (ctrl) return ctrl.abort();
+  if (busy) { stop = true; return; }
   const text = $("input").value.trim();
   if (!text) return;
-  const c = chat();
-  if (!c.msgs.length) c.title = text.slice(0, 30);
-  c.msgs.push({ role: "user", text, file, kind: tab });
-  file = null; $("input").value = ""; setTab(tab);
-  run();
+  if (!window.puter) return add("assistant", "Puter yuklanmadi. Internetni tekshiring.");
+  if (db.used >= LIMIT) return add("assistant", "Bugungi token limiti tugadi.");
+  busy = true; stop = false;
+  $("input").value = "";
+  $("send").textContent = "To‘xtatish";
+  add("user", text);
+  const out = add("assistant", "…");
+  try {
+    if (mode === "image") {
+      const img = await puter.ai.txt2img(text);
+      out.body.textContent = "";
+      out.body.append(img);
+    } else {
+      const history = [...chat.msgs.slice(-6), { role: "user", content: text }];
+      const res = await puter.ai.chat(
+        [{ role: "system", content: "Sen UzCreator AI yordamchisisan. Foydalanuvchi tilida qisqa va aniq javob ber." }, ...history],
+        { model: db.model, stream: true }
+      );
+      let answer = "";
+      for await (const part of res) {
+        if (stop) break;
+        answer += part?.text || "";
+        out.body.textContent = answer;
+        $("chat").scrollTop = $("chat").scrollHeight;
+      }
+      if (!answer) throw new Error("Javob kelmadi");
+      if (!chat.msgs.length) chat.title = text.slice(0, 30);
+      chat.msgs.push({ role: "user", content: text }, { role: "assistant", content: answer });
+      chat.msgs = chat.msgs.slice(-40);
+      db.used += Math.ceil((JSON.stringify(history).length + answer.length) / 3);
+      out.el.append(button("Nusxa", () => copy(answer)));
+    }
+  } catch (err) {
+    out.body.textContent = "Xato: " + (err?.error?.message || err?.message || "kirish bekor qilindi yoki limit tugadi");
+  }
+  busy = false;
+  $("send").textContent = "Yaratish";
+  save(); userName();
 };
-const saved = read("uz3user", null);
-if (saved) start(saved);
+
+$("mic").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return status("Bu qurilmada ovoz yozish ishlamaydi");
+  const r = new SR();
+  r.lang = "uz-UZ";
+  r.onresult = e => $("input").value += e.results[0][0].transcript;
+  r.onerror = () => status("Ovoz tanilmadi");
+  r.start();
+  status("Gapiring…");
+};
+$("speak").onclick = () => {
+  if (!window.speechSynthesis) return status("Bu qurilmada o‘qish ishlamaydi");
+  if (speechSynthesis.speaking) return speechSynthesis.cancel();
+  const last = [...chat.msgs].reverse().find(m => m.role === "assistant");
+  if (!last) return status("O‘qiladigan javob yo‘q");
+  const u = new SpeechSynthesisUtterance(last.content);
+  u.lang = "uz-UZ";
+  speechSynthesis.speak(u);
+};
+$("copyAll").onclick = () => copy(chat.msgs.map(m => (m.role === "user" ? "Siz: " : "AI: ") + m.content).join("\n\n"));
+$("theme").onclick = () => { db.theme = (db.theme + 1) % 4; save(); paint(); };
+$("font").onclick = () => { db.size = db.size >= 19 ? 13 : db.size + 2; save(); paint(); };
+$("chatTab").onclick = () => show("chat");
+$("imgTab").onclick = () => show("image");
+$("clear").onclick = () => { if (busy) return; chat.msgs = []; save(); render(); };
+$("out").onclick = () => { try { puter.auth.signOut(); } catch {} location.reload(); };
+document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { $("input").value = b.dataset.t + $("input").value; $("input").focus(); });
+paint(); render(); save(); userName();
 </script>
 </body>
 </html>
