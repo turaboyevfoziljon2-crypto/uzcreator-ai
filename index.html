@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#07131d" />
-  <title>UzCreator AI — Pro Studio</title>
+  <title>UzCreator AI — Studio</title>
   <style>
     :root {
       --bg: #07131d;
@@ -16,7 +16,6 @@
       --muted: #9ec0d4;
       --accent: #0ea5e9;
       --gold: #f59e0b;
-      --ok: #10b981;
       --err: #ef4444;
       --radius: 18px;
       --banner-lift: 84px;
@@ -35,7 +34,6 @@
         linear-gradient(160deg, var(--bg), var(--bg-2));
       overscroll-behavior-y: contain;
     }
-
     .toast {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-140%);
       z-index: 200; background: var(--glass-2); color: var(--text); border: 1px solid var(--gold);
@@ -43,53 +41,36 @@
       backdrop-filter: blur(14px); transition: transform 0.22s ease; max-width: 90vw; text-align: center;
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
-
     .auth-screen {
       position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 18px;
       background: radial-gradient(circle at 50% 15%, rgba(14,165,233,0.22), rgba(5,12,20,0.94));
       backdrop-filter: blur(18px);
     }
     .auth-screen.hidden { display: none; }
-    .auth-card {
-      width: 100%; max-width: 410px; border-radius: 22px; padding: 22px;
-      background: var(--glass-2); border: 1px solid var(--border);
-    }
-
-    .drawer-backdrop {
-      position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.58);
-      backdrop-filter: blur(6px); display: none;
-    }
+    .auth-card { width: 100%; max-width: 410px; border-radius: 22px; padding: 22px; background: var(--glass-2); border: 1px solid var(--border); }
+    .drawer-backdrop { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.58); backdrop-filter: blur(6px); display: none; }
     .drawer-backdrop.open { display: block; }
     .drawer {
       position: fixed; top: 0; left: 0; bottom: 0; width: min(84vw, 320px); z-index: 100;
-      background: var(--bg-2); border-right: 1px solid var(--border);
-      padding: 14px; display: flex; flex-direction: column; gap: 10px;
-      transform: translateX(-105%); transition: transform 0.22s ease;
+      background: var(--bg-2); border-right: 1px solid var(--border); padding: 14px;
+      display: flex; flex-direction: column; gap: 10px; transform: translateX(-105%); transition: transform 0.22s ease;
     }
     .drawer.open { transform: translateX(0); }
     .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     .history-item {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 9px 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--border);
-      cursor: pointer; font-size: 12.5px;
+      padding: 9px 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--border); cursor: pointer; font-size: 12.5px;
     }
     .history-item.active { border-color: var(--gold); background: var(--glass-2); }
     .history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 
-    .app {
-      display: flex; flex-direction: column; height: 100dvh; max-width: 980px; margin: 0 auto;
-      padding-bottom: var(--banner-lift);
-    }
+    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 980px; margin: 0 auto; padding-bottom: var(--banner-lift); }
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 10px 12px; background: var(--glass); backdrop-filter: blur(18px);
-      border-bottom: 1px solid var(--border); flex-shrink: 0;
+      padding: 10px 12px; background: var(--glass); backdrop-filter: blur(18px); border-bottom: 1px solid var(--border); flex-shrink: 0;
     }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .menu-btn {
-      width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--glass-2); color: var(--text); font-size: 18px; cursor: pointer; flex-shrink: 0;
-    }
+    .menu-btn { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-2); color: var(--text); font-size: 18px; cursor: pointer; flex-shrink: 0; }
     .logo-u {
       width: 34px; height: 34px; border-radius: 11px; position: relative; flex-shrink: 0;
       background: linear-gradient(145deg, rgba(14,165,233,0.35), rgba(7,19,29,0.88));
@@ -99,15 +80,9 @@
     .logo-u::after { content: "✦"; position: absolute; top: 1px; right: 3px; font-size: 9px; color: var(--gold); }
     .brand-title { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .brand-sub { font-size: 10.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .pill {
-      color: var(--gold); background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.32);
-      padding: 1px 7px; border-radius: 999px; font-weight: 700;
-    }
+    .pill { color: var(--gold); background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.32); padding: 1px 7px; border-radius: 999px; font-weight: 700; }
     .actions { display: flex; gap: 5px; }
-    .btn {
-      background: var(--glass-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 11px; padding: 7px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-    }
+    .btn { background: var(--glass-2); color: var(--text); border: 1px solid var(--border); border-radius: 11px; padding: 7px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
     .btn.primary { background: linear-gradient(135deg, var(--gold), #d97706); color: #07131d; border: none; font-weight: 800; }
     .btn.danger { background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.5); color: #fecaca; }
 
@@ -115,36 +90,24 @@
       display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto; flex-shrink: 0;
       background: rgba(10, 26, 40, 0.45); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
     }
-    .tab {
-      border: 1px solid var(--border); background: var(--glass); color: var(--muted);
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
-    }
+    .tab { border: 1px solid var(--border); background: var(--glass); color: var(--muted); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
     .tab.active { background: linear-gradient(135deg, var(--accent), #0284c7); color: #fff; border-color: transparent; }
 
     .panel {
       display: none; margin: 8px 14px 0; padding: 12px; border-radius: var(--radius);
-      background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--border); flex-shrink: 0;
-      max-height: 50dvh; overflow-y: auto;
+      background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--border); flex-shrink: 0; max-height: 48dvh; overflow-y: auto;
     }
     .panel.show { display: block; }
     .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .chip {
-      background: var(--glass-2); border: 1px solid var(--border); color: var(--text);
-      padding: 5px 10px; border-radius: 10px; font-size: 11.5px; cursor: pointer;
-    }
+    .chip { background: var(--glass-2); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 10px; font-size: 11.5px; cursor: pointer; }
+    .chip.live-on { border-color: #ef4444; color: #fecaca; background: rgba(239, 68, 68, 0.22); }
 
-    canvas#videoCanvas, canvas#imgCanvas, video#videoPreview, img#imgPreview {
-      width: 100%; border-radius: 12px; margin-top: 8px;
-      border: 1px solid var(--border); background: #040c13; display: block;
+    canvas#imgCanvas, img#imgPreview, .chat-img {
+      width: 100%; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: #040c13; display: block; max-height: 260px; object-fit: contain;
     }
-    canvas#videoCanvas, video#videoPreview { max-height: 240px; object-fit: contain; }
-    canvas#imgCanvas, img#imgPreview { max-height: 260px; object-fit: contain; }
 
     .chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-    .msg {
-      max-width: 92%; padding: 12px 14px; border-radius: var(--radius);
-      backdrop-filter: blur(14px); line-height: 1.62; font-size: 14px; word-break: break-word;
-    }
+    .msg { max-width: 92%; padding: 12px 14px; border-radius: var(--radius); backdrop-filter: blur(14px); line-height: 1.62; font-size: 14px; word-break: break-word; }
     .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(2,132,199,0.9), rgba(14,116,144,0.9)); color: #fff; white-space: pre-wrap; }
     .msg.ai { align-self: flex-start; background: var(--glass); border: 1px solid var(--border); }
     .msg.err { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.48); white-space: pre-wrap; }
@@ -163,37 +126,23 @@
 
     .composer-wrap {
       flex-shrink: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
-      background: var(--glass); backdrop-filter: blur(18px); border-top: 1px solid var(--border);
-      display: flex; flex-direction: column; gap: 7px; margin-bottom: 6px;
+      background: var(--glass); backdrop-filter: blur(18px); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; margin-bottom: 6px;
     }
     .composer-row { display: flex; gap: 8px; align-items: flex-end; }
     textarea {
       flex: 1; min-height: 42px; max-height: 120px; resize: none; border-radius: 13px;
-      border: 1px solid var(--border); background: var(--glass-2); color: var(--text);
-      padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none;
+      border: 1px solid var(--border); background: var(--glass-2); color: var(--text); padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none;
     }
 
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(8px);
-      display: none; place-items: center; padding: 16px; z-index: 110;
-    }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(8px); display: none; place-items: center; padding: 16px; z-index: 110; }
     .modal-backdrop.open { display: grid; }
-    .modal {
-      width: 100%; max-width: 490px; max-height: 88dvh; overflow-y: auto;
-      background: var(--bg-2); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
-    }
+    .modal { width: 100%; max-width: 490px; max-height: 88dvh; overflow-y: auto; background: var(--bg-2); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select, .field textarea {
-      width: 100%; padding: 9px 11px; border-radius: 11px;
-      border: 1px solid var(--border); background: var(--glass); color: var(--text);
-    }
+    .field input, .field select, .field textarea { width: 100%; padding: 9px 11px; border-radius: 11px; border: 1px solid var(--border); background: var(--glass); color: var(--text); }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .plugin-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 7px 9px; border-radius: 10px; background: var(--glass-2); border: 1px solid var(--border); margin-top: 6px; font-size: 12px;
-    }
+    .plugin-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; background: var(--glass-2); border: 1px solid var(--border); margin-top: 6px; font-size: 12px; }
   </style>
 </head>
 <body data-theme="studio">
@@ -254,57 +203,16 @@
 
     <nav class="tabs" id="tabs">
       <button class="tab active" data-mode="chat">AI Chat</button>
-      <button class="tab" data-mode="video">Video Studio</button>
       <button class="tab" data-mode="image">Rasm AI</button>
       <button class="tab" data-mode="plugins">Param & Plugin</button>
     </nav>
-
-    <section class="panel" id="videoPanel">
-      <div class="grid3">
-        <div class="field">
-          <label>Format</label>
-          <select id="vidRatio">
-            <option value="16:9">16:9 (YouTube)</option>
-            <option value="9:16">9:16 (Shorts/Reels)</option>
-            <option value="1:1">1:1 (Post)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Davomiylik</label>
-          <select id="vidDur">
-            <option value="15">15 soniya</option>
-            <option value="30" selected>30 soniya</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Uslub</label>
-          <select id="vidStyle">
-            <option value="neon">Neon Studio</option>
-            <option value="sunset">Sunset Gold</option>
-            <option value="minimal">Minimal Dark</option>
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label>3 ta sahna matni (| bilan ajrating)</label>
-        <input id="vidScenesInput" placeholder="1-sahna | 2-sahna | 3-sahna" />
-      </div>
-      <div class="chip-row">
-        <button class="chip" id="aiScenesBtn" type="button">✨ AI Ssenariy</button>
-        <button class="chip" id="renderVidBtn" type="button">🎬 Render</button>
-        <button class="chip" id="dlVidBtn" type="button">⬇ Yuklash</button>
-        <span id="vidStatus" style="font-size:11.5px;color:var(--muted)">Tayyor</span>
-      </div>
-      <canvas id="videoCanvas" width="1280" height="720"></canvas>
-      <video id="videoPreview" controls style="display:none"></video>
-    </section>
 
     <section class="panel" id="imagePanel">
       <div class="grid2">
         <div class="field">
           <label>Rejim</label>
           <select id="imgEngine">
-            <option value="poster">Canvas Pro Poster</option>
+            <option value="smart_poster">Smart Poster (Doim ishlaydi)</option>
             <option value="gemini_img">Gemini Image API</option>
           </select>
         </div>
@@ -330,7 +238,7 @@
         <div class="field">
           <label>AI Rol (Persona)</label>
           <select id="personaSelect">
-            <option value="claude">Claude-like</option>
+            <option value="uzcreator">UzCreator AI (Standart)</option>
             <option value="coder">Senior Coder</option>
             <option value="creative">Creative Director</option>
             <option value="concise">Ultra Qisqa</option>
@@ -377,7 +285,7 @@
         <span id="liveState" style="font-size:11px;color:var(--muted)">Tayyor</span>
       </div>
       <form class="composer-row" id="form">
-        <textarea id="input" rows="1" placeholder="Xabar, kod, rasm yoki video prompti..."></textarea>
+        <textarea id="input" rows="1" placeholder="Xabar, rasm chizish so‘rovi yoki kod..."></textarea>
         <button class="btn primary" type="submit">Yuborish</button>
       </form>
     </section>
@@ -404,24 +312,28 @@
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const today = () => new Date().toISOString().slice(0, 10);
 
+    // Oldindan yoqilgan Live va Rasm pluginlari
+    const DEFAULT_PLUGINS = [
+      { name: "live_voice", enabled: true, rule: "Auto-speak responses when Live or TTS is enabled." },
+      { name: "image_studio", enabled: true, rule: "Generate visual poster/image automatically when user asks to draw/create an image." }
+    ];
+
+    const IDENTITY_RULE = "Sen UzCreator AI yordamchisisan. Hech qachon o‘zingni Google yoki Gemini deb tanishtirma; kim yaratdi desa, UzCreator Studio loyihasi doirasida yaratilgan shaxsiy AI yordamchi ekaningni ayt.";
+
     const PERSONAS = {
-      claude: "Aniq, strukturali va foydali javob ber.",
-      coder: "Faqat aniq kod va qisqa izoh ber.",
-      creative: "Qisqa, obrazli va g‘oyaga boy javob ber.",
-      concise: "Maksimum 3-4 gapda, token tejab javob ber."
+      uzcreator: `${IDENTITY_RULE} Javoblarni aniq, tabiiy va foydali ber.`,
+      coder: `${IDENTITY_RULE} Faqat aniq kod va qisqa izoh ber.`,
+      creative: `${IDENTITY_RULE} Qisqa, obrazli va g‘oyaga boy javob ber.`,
+      concise: `${IDENTITY_RULE} Maksimum 3-4 gapda, token tejab javob ber.`
     };
 
-    const USERS_KEY = "uzc_users_v9";
-    const SESSION_KEY = "uzc_session_v9";
+    const USERS_KEY = "uzc_users_v10";
+    const SESSION_KEY = "uzc_session_v10";
     let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-    let pageHidden = false;
-    document.addEventListener("visibilitychange", () => { pageHidden = document.hidden; });
 
-    // Keyboard / visualViewport adjustment
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", () => {
-        const app = document.getElementById("appRoot");
-        app.style.height = `${window.visualViewport.height}px`;
+        document.getElementById("appRoot").style.height = `${window.visualViewport.height}px`;
       });
     }
 
@@ -447,15 +359,15 @@
     }
 
     function getUsers() { try { return JSON.parse(localStorage.getItem(USERS_KEY) || "{}"); } catch { return {}; } }
-    function vaultKey() { return `uzc_vault_v9_${session?.id || "guest"}`; }
+    function vaultKey() { return `uzc_vault_v10_${session?.id || "guest"}`; }
 
     function createDefaultVault() {
       const id = "chat_" + Date.now();
       return {
         theme: "studio", apiKeyEnc: "", endpoint: "", pluginUrl: "",
         model: DEFAULT_MODEL, tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
-        persona: "claude", ctxCount: 4, temperature: 0.7, topP: 0.95, maxOutputTokens: 768,
-        voiceOn: true, plugins: [],
+        persona: "uzcreator", ctxCount: 4, temperature: 0.7, topP: 0.95, maxOutputTokens: 768,
+        voiceOn: true, plugins: DEFAULT_PLUGINS,
         activeChatId: id, chats: [{ id, title: "Yangi chat", messages: [] }]
       };
     }
@@ -466,6 +378,7 @@
         const raw = { ...def, ...JSON.parse(localStorage.getItem(vaultKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
+        if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = DEFAULT_PLUGINS;
         if (!Array.isArray(raw.chats) || !raw.chats.length) raw.chats = def.chats;
         if (!raw.chats.some(c => c.id === raw.activeChatId)) raw.activeChatId = raw.chats[0].id;
         return raw;
@@ -476,6 +389,7 @@
     const cache = new Map();
     let activeController = null;
     const activeChat = () => vault.chats.find(c => c.id === vault.activeChatId) || vault.chats[0];
+    const hasPlugin = (name) => (vault.plugins || []).some(p => p && p.name === name && p.enabled);
 
     function saveVault() {
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(vault.tokenLimit) || TOKEN_CAP));
@@ -486,7 +400,7 @@
       document.getElementById("chatTitleShort").textContent = activeChat().title;
     }
 
-    // Auth with salt
+    // Auth
     const authScreen = document.getElementById("authScreen");
     document.getElementById("authEnterBtn").onclick = async () => {
       const name = document.getElementById("authName").value.trim();
@@ -496,22 +410,17 @@
       const users = getUsers();
       const id = name.toLowerCase();
       if (users[id]) {
-        const check = await hashSalted(pass, users[id].salt);
-        if (check !== users[id].hash) { errEl.textContent = "Parol noto‘g‘ri."; return; }
+        if (await hashSalted(pass, users[id].salt) !== users[id].hash) { errEl.textContent = "Parol noto‘g‘ri."; return; }
       } else {
         const salt = randomSalt();
         users[id] = { name, salt, hash: await hashSalted(pass, salt) };
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
       }
-      session = { id, name };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      errEl.textContent = "";
-      applySession();
+      session = { id, name }; localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      errEl.textContent = ""; applySession();
     };
     document.getElementById("authGuestBtn").onclick = () => {
-      session = { id: "guest", name: "Mehmon" };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      applySession();
+      session = { id: "guest", name: "Mehmon" }; localStorage.setItem(SESSION_KEY, JSON.stringify(session)); applySession();
     };
     document.getElementById("lockBtn").onclick = () => { session = null; localStorage.removeItem(SESSION_KEY); applySession(); };
 
@@ -519,8 +428,7 @@
       if (!session) { authName.value = ""; authPass.value = ""; authScreen.classList.remove("hidden"); return; }
       authScreen.classList.add("hidden");
       document.getElementById("userTitle").textContent = `UzCreator · ${session.name}`;
-      vault = loadVault();
-      saveVault(); renderDrawer(); renderChat();
+      vault = loadVault(); saveVault(); renderDrawer(); renderChat();
     }
 
     // Drawer
@@ -556,7 +464,7 @@
     };
     document.querySelectorAll("[data-theme]").forEach(b => { b.onclick = () => { vault.theme = b.dataset.theme; saveVault(); }; });
 
-    // Markdown with proper <ul>
+    // Markdown
     const esc = (s) => s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     function md(raw) {
       return raw.split(/```([\s\S]*?)```/g).map((blk, i) => {
@@ -582,14 +490,14 @@
     const inputEl = document.getElementById("input");
 
     function speak(text) {
-      if (!vault.voiceOn || !("speechSynthesis" in window)) return;
+      if (!vault.voiceOn || !hasPlugin("live_voice") || !("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text.replace(/[#*`_-]+/g, " ").slice(0, 280));
       u.lang = /[a-zA-Z]{4,}/.test(text) && !/[ўғқҳ]/i.test(text) ? "en-US" : "uz-UZ";
       window.speechSynthesis.speak(u);
     }
 
-    function addBubble(role, text, isErr = false) {
+    function addBubble(role, text, isErr = false, imgUrl = "") {
       const el = document.createElement("div");
       el.className = `msg ${role === "user" ? "user" : "ai"} ${isErr ? "err" : ""}`;
       el.innerHTML = `<div class="meta">${role === "user" ? "SIZ" : "UZCREATOR AI"}</div>`;
@@ -597,6 +505,11 @@
       if (role === "user" || isErr) body.textContent = text;
       else body.innerHTML = md(text);
       el.appendChild(body);
+      if (imgUrl) {
+        const im = document.createElement("img");
+        im.className = "chat-img"; im.src = imgUrl; im.alt = "Generated";
+        el.appendChild(im);
+      }
       if (role !== "user" && !isErr) {
         const foot = document.createElement("div"); foot.className = "msg-foot";
         const copy = document.createElement("button"); copy.className = "mini"; copy.textContent = "Nusxa";
@@ -611,57 +524,73 @@
     function renderChat() {
       const ch = activeChat(); chatEl.innerHTML = "";
       if (!ch.messages.length) {
-        addBubble("ai", "Tayyor. **☰** tarix, **Video Studio**, **Rasm AI** va **Param & Plugin** sozlangan.");
+        addBubble("ai", "Tayyor. **live_voice** va **image_studio** pluginlari oldindan yoqilgan.");
         return;
       }
-      ch.messages.forEach(m => addBubble(m.role, m.text, m.err));
+      ch.messages.forEach(m => addBubble(m.role, m.text, m.err, m.imgUrl));
+    }
+
+    function drawWrapped(ctx, text, x, y, maxW, lh, maxLines = 5) {
+      const words = String(text || "").split(/\s+/).filter(Boolean);
+      let line = "", count = 0;
+      for (const w of words) {
+        const test = line + w + " ";
+        if (ctx.measureText(test).width > maxW) {
+          ctx.fillText(line.trim(), x, y); y += lh; line = w + " "; count++;
+          if (count >= maxLines) return;
+        } else line = test;
+      }
+      if (line.trim() && count < maxLines) ctx.fillText(line.trim(), x, y);
+    }
+
+    // Image AI
+    const imgCanvas = document.getElementById("imgCanvas");
+    const imgCtx = imgCanvas.getContext("2d");
+    const imgPreview = document.getElementById("imgPreview");
+    let lastImgUrl = "";
+
+    async function createImage(prompt, engineKey = null, sizeVal = null) {
+      const engine = engineKey || document.getElementById("imgEngine").value;
+      const [w, h] = (sizeVal || document.getElementById("imgSize").value).split("x").map(Number);
+      imgCanvas.width = w; imgCanvas.height = h;
+      const apiKey = unpackKey(vault.apiKeyEnc);
+
+      if (engine === "gemini_img" && apiKey) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`,
+            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } }) }
+          );
+          const data = await res.json();
+          const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+          if (b64) {
+            lastImgUrl = `data:image/png;base64,${b64}`;
+            imgPreview.src = lastImgUrl; imgPreview.style.display = "block";
+            return lastImgUrl;
+          }
+        } catch {}
+      }
+
+      const g = imgCtx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, "#07131d"); g.addColorStop(0.5, "#0e7490"); g.addColorStop(1, "#f59e0b");
+      imgCtx.fillStyle = g; imgCtx.fillRect(0, 0, w, h);
+      imgCtx.fillStyle = "rgba(4,12,19,0.68)"; imgCtx.fillRect(48, 48, w - 96, h - 96);
+      imgCtx.fillStyle = "#f59e0b"; imgCtx.font = "700 34px sans-serif"; imgCtx.fillText("UzCreator AI • Visual", 88, 128);
+      imgCtx.fillStyle = "#fff"; imgCtx.font = "800 46px sans-serif";
+      drawWrapped(imgCtx, prompt, 88, h * 0.34, w - 176, 58, 5);
+      lastImgUrl = imgCanvas.toDataURL("image/png");
+      imgPreview.src = lastImgUrl; imgPreview.style.display = "block";
+      return lastImgUrl;
+    }
+
+    function isImageRequest(text) {
+      return /(rasm|chiz|poster|tasvir|draw|image|art|avatar)/i.test(text) && hasPlugin("image_studio");
     }
 
     function buildSystemPrompt() {
       const active = (vault.plugins || []).filter(p => p && p.enabled && p.name).slice(0, 6);
       const pTxt = active.length ? " Plugins: " + active.map(p => `${p.name}:${String(p.rule || "").slice(0, 90)}`).join("|") : "";
-      return (PERSONAS[vault.persona] || PERSONAS.claude) + pTxt;
-    }
-
-    async function rawGenerate(promptText, opts = {}) {
-      const apiKey = unpackKey(vault.apiKeyEnc);
-      const sys = opts.system || buildSystemPrompt();
-      const maxTok = opts.maxTokens || vault.maxOutputTokens;
-      const ctrl = opts.signal ? null : new AbortController();
-      const signal = opts.signal || ctrl.signal;
-      if (!opts.signal) activeController = ctrl;
-
-      if (vault.endpoint) {
-        const res = await fetch(vault.endpoint, {
-          method: "POST", signal,
-          headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-          body: JSON.stringify({
-            model: vault.model, temperature: vault.temperature, top_p: vault.topP, max_tokens: maxTok,
-            messages: [{ role: "system", content: sys }, ...(opts.messages || [{ role: "user", content: promptText }])]
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-        return { text: data?.choices?.[0]?.message?.content || data?.reply || "", tokens: Number(data?.usage?.total_tokens) || 0 };
-      }
-
-      if (!apiKey) throw new Error("Gemini API Key kiritilmagan (⚙ API).");
-      const contents = opts.contents || [{ role: "user", parts: [{ text: promptText }, ...(opts.audioPart ? [opts.audioPart] : [])] }];
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(vault.model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST", signal,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sys }] },
-            generationConfig: { temperature: vault.temperature, topP: vault.topP, topK: 32, maxOutputTokens: maxTok },
-            contents
-          })
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-      return { text: data?.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "", tokens: Number(data?.usageMetadata?.totalTokenCount) || 0 };
+      return (PERSONAS[vault.persona] || PERSONAS.uzcreator) + pTxt;
     }
 
     async function sendPrompt(text, shouldSpeak = false, audioPart = null) {
@@ -676,6 +605,15 @@
       addBubble("user", text || "🎙 Audio xabar");
       saveVault(); renderDrawer();
 
+      if (!audioPart && isImageRequest(text)) {
+        const imgUrl = await createImage(text, "smart_poster", "1280x720");
+        const reply = "Rasm yaratildi (UzCreator Visual). Agar fotorealistik rasm kerak bo‘lsa, ⚙ API ulangan holda Rasm AI → Gemini Image API ni sinang.";
+        ch.messages.push({ role: "ai", text: reply, imgUrl });
+        saveVault(); addBubble("ai", reply, false, imgUrl);
+        if (shouldSpeak) speak(reply);
+        return reply;
+      }
+
       const cacheKey = `${vault.model}:${vault.persona}:${text}`;
       if (!audioPart && cache.has(cacheKey)) {
         const hit = cache.get(cacheKey);
@@ -688,22 +626,57 @@
       typing.innerHTML = `<div class="meta">UZCREATOR AI</div><div class="typing"><i></i><i></i><i></i></div>`;
       chatEl.appendChild(typing); chatEl.scrollTop = chatEl.scrollHeight;
 
+      activeController = new AbortController();
       const t0 = performance.now();
+
       try {
+        const apiKey = unpackKey(vault.apiKeyEnc);
+        const sys = buildSystemPrompt();
         const slice = ch.messages.slice(-vault.ctxCount);
-        const out = await rawGenerate(text, {
-          audioPart,
-          messages: slice.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text })),
-          contents: slice.map((m, idx) => ({
+        let reply = "", apiTokens = 0;
+
+        if (vault.endpoint) {
+          const res = await fetch(vault.endpoint, {
+            method: "POST", signal: activeController.signal,
+            headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+            body: JSON.stringify({
+              model: vault.model, temperature: vault.temperature, top_p: vault.topP, max_tokens: vault.maxOutputTokens,
+              messages: [{ role: "system", content: sys }, ...slice.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }))]
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          reply = data?.choices?.[0]?.message?.content || data?.reply || "";
+          apiTokens = Number(data?.usage?.total_tokens) || 0;
+        } else {
+          if (!apiKey) throw new Error("Gemini API Key kiritilmagan (⚙ API).");
+          const contents = slice.map((m, idx) => ({
             role: m.role === "user" ? "user" : "model",
             parts: [{ text: m.text }, ...(audioPart && idx === slice.length - 1 ? [audioPart] : [])]
-          }))
-        });
+          }));
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(vault.model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: "POST", signal: activeController.signal,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: sys }] },
+                generationConfig: { temperature: vault.temperature, topP: vault.topP, topK: 32, maxOutputTokens: vault.maxOutputTokens },
+                contents
+              })
+            }
+          );
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "";
+          apiTokens = Number(data?.usageMetadata?.totalTokenCount) || 0;
+        }
+
         typing.remove();
         document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`;
-        const reply = out.text || "Javob bo‘sh.";
+        reply = reply || "Javob bo‘sh.";
         if (!audioPart) cache.set(cacheKey, reply);
-        vault.usedTokens = Math.min(vault.tokenLimit, vault.usedTokens + (out.tokens || (est + Math.ceil(reply.length / 3))));
+        vault.usedTokens = Math.min(vault.tokenLimit, vault.usedTokens + (apiTokens || (est + Math.ceil(reply.length / 3))));
         ch.messages.push({ role: "ai", text: reply });
         saveVault(); addBubble("ai", reply);
         if (shouldSpeak) speak(reply);
@@ -717,19 +690,26 @@
 
     // Live Speech + Audio AI
     const liveState = document.getElementById("liveState");
+    const liveSpeechBtn = document.getElementById("liveSpeechBtn");
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     let rec = null, liveOn = false;
 
-    document.getElementById("liveSpeechBtn").onclick = () => {
-      if (!SpeechRec) { liveState.textContent = "Speech API yo‘q — 🔴 Audio AI ishlating"; return; }
-      if (liveOn) { liveOn = false; rec?.stop(); liveState.textContent = "To‘xtatildi"; return; }
-      rec = new SpeechRec(); rec.lang = "uz-UZ"; liveOn = true; liveState.textContent = "Live tinglayapti...";
+    liveSpeechBtn.onclick = () => {
+      if (!SpeechRec) {
+        liveState.textContent = "Speech API yo‘q — 🔴 Audio AI bosing";
+        showToast("WebView Speech API ni bloklagan, 🔴 Audio AI ishlating.");
+        return;
+      }
+      if (liveOn) {
+        liveOn = false; rec?.stop(); liveSpeechBtn.classList.remove("live-on"); liveState.textContent = "To‘xtatildi"; return;
+      }
+      rec = new SpeechRec(); rec.lang = "uz-UZ"; liveOn = true; liveSpeechBtn.classList.add("live-on"); liveState.textContent = "Live tinglayapti...";
       rec.onresult = async (ev) => {
         const heard = ev.results[ev.results.length - 1][0].transcript;
         await sendPrompt(heard, true);
         if (liveOn) rec.start();
       };
-      rec.onerror = () => { liveOn = false; liveState.textContent = "Ruxsat/WebView cheklovi"; };
+      rec.onerror = () => { liveOn = false; liveSpeechBtn.classList.remove("live-on"); liveState.textContent = "🔴 Audio AI ishlating"; };
       rec.start();
     };
 
@@ -755,241 +735,11 @@
         };
         mediaRec.start();
         liveState.textContent = "🔴 Yozilyapti (yana bosing)";
-      } catch { liveState.textContent = "Mikrofon ruxsati berilmagan"; }
+      } catch { liveState.textContent = "Mikrofon ruxsati yo‘q"; }
     };
 
-    document.getElementById("stopBtn").onclick = () => { activeController?.abort(); window.speechSynthesis?.cancel(); liveState.textContent = "To‘xtatildi"; };
+    document.getElementById("stopBtn").onclick = () => { activeController?.abort(); window.speechSynthesis?.cancel(); liveOn = false; liveSpeechBtn.classList.remove("live-on"); liveState.textContent = "To‘xtatildi"; };
     document.getElementById("ttsBtn").onclick = () => { vault.voiceOn = !vault.voiceOn; saveVault(); };
 
-    // Video Studio (isolated AI script + visibility check)
-    const vCanvas = document.getElementById("videoCanvas");
-    const vCtx = vCanvas.getContext("2d");
-    const vPreview = document.getElementById("videoPreview");
-    let vidBlob = null;
-
-    function applyRatio() {
-      const r = document.getElementById("vidRatio").value;
-      if (r === "9:16") { vCanvas.width = 720; vCanvas.height = 1280; }
-      else if (r === "1:1") { vCanvas.width = 1080; vCanvas.height = 1080; }
-      else { vCanvas.width = 1280; vCanvas.height = 720; }
-    }
-    document.getElementById("vidRatio").onchange = applyRatio;
-
-    function drawWrapped(ctx, text, x, y, maxW, lh, maxLines = 4) {
-      const words = String(text || "").split(/\s+/).filter(Boolean);
-      let line = "", count = 0;
-      for (const w of words) {
-        const test = line + w + " ";
-        if (ctx.measureText(test).width > maxW) {
-          ctx.fillText(line.trim(), x, y); y += lh; line = w + " "; count++;
-          if (count >= maxLines) return;
-        } else line = test;
-      }
-      if (line.trim() && count < maxLines) ctx.fillText(line.trim(), x, y);
-    }
-
-    function paintScene(title, scene, p, styleKey) {
-      const w = vCanvas.width, h = vCanvas.height;
-      const palettes = { neon: ["#050d18", "#0e7490", "#22d3ee"], sunset: ["#1a0b12", "#b45309", "#fbbf24"], minimal: ["#090b10", "#1f2937", "#e5e7eb"] };
-      const [c1, c2, acc] = palettes[styleKey] || palettes.neon;
-      const g = vCtx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, c1); g.addColorStop(0.55, c2); g.addColorStop(1, c1);
-      vCtx.fillStyle = g; vCtx.fillRect(0, 0, w, h);
-
-      vCtx.fillStyle = acc; vCtx.font = "700 32px sans-serif"; vCtx.fillText("UzCreator AI Studio", 56, 78);
-      vCtx.fillStyle = "#ffffff"; vCtx.font = "800 48px sans-serif";
-      drawWrapped(vCtx, title, 56, h * 0.28, w - 112, 56, 2);
-      vCtx.fillStyle = "#e2e8f0"; vCtx.font = "500 36px sans-serif";
-      drawWrapped(vCtx, scene, 56, h * 0.52, w - 112, 48, 4);
-
-      vCtx.fillStyle = "rgba(255,255,255,0.2)"; vCtx.fillRect(56, h - 54, w - 112, 14);
-      vCtx.fillStyle = acc; vCtx.fillRect(56, h - 54, (w - 112) * p, 14);
-    }
-
-    document.getElementById("aiScenesBtn").onclick = async () => {
-      const topic = inputEl.value.trim() || "Texnologiya kelajagi";
-      const st = document.getElementById("vidStatus");
-      st.textContent = "Ssenariy tayyorlanmoqda...";
-      try {
-        const res = await rawGenerate(`"${topic}" uchun 3 ta qisqa sahna yoz, faqat | bilan ajrat.`, { system: "Qisqa ssenariy muallifi.", maxTokens: 160 });
-        vidScenesInput.value = (res.text || topic).replace(/[*#`]/g, "").trim();
-        st.textContent = "Ssenariy tayyor";
-      } catch (e) { showToast(e.message); st.textContent = "Xato"; }
-    };
-
-    document.getElementById("renderVidBtn").onclick = async () => {
-      applyRatio();
-      const st = document.getElementById("vidStatus");
-      const dur = Number(document.getElementById("vidDur").value) || 30;
-      const styleKey = document.getElementById("vidStyle").value;
-      const title = inputEl.value.trim() || "UzCreator Video";
-      const rawScenes = (vidScenesInput.value || "Hook & Intro | Asosiy natija | Obuna bo‘ling").split("|").map(s => s.trim()).filter(Boolean);
-      while (rawScenes.length < 3) rawScenes.push(title);
-
-      if (!vCanvas.captureStream || !window.MediaRecorder) { st.textContent = "Video yozish qo‘llanmaydi"; return; }
-      const stream = vCanvas.captureStream(24);
-      const mime = ["video/webm;codecs=vp8", "video/webm", "video/mp4"].find(m => MediaRecorder.isTypeSupported?.(m)) || "";
-      const chunks = [];
-      const rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 }) : new MediaRecorder(stream);
-      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-      const done = new Promise((resolve) => {
-        rec.onstop = () => { vidBlob = chunks.length ? new Blob(chunks, { type: rec.mimeType || "video/webm" }) : null; resolve(); };
-      });
-      rec.start(250);
-      const start = performance.now();
-      let dropped = false;
-      await new Promise((resolve) => {
-        function frame(now) {
-          if (pageHidden) dropped = true;
-          const elapsed = (now - start) / 1000;
-          const p = Math.min(1, elapsed / dur);
-          paintScene(title, rawScenes[Math.min(rawScenes.length - 1, Math.floor(p * rawScenes.length))], p, styleKey);
-          st.textContent = `Render: ${Math.ceil(elapsed)}/${dur}s`;
-          if (p < 1) requestAnimationFrame(frame);
-          else resolve();
-        }
-        requestAnimationFrame(frame);
-      });
-      rec.stop(); await done;
-      if (vidBlob && vidBlob.size > 0) {
-        vPreview.src = URL.createObjectURL(vidBlob); vPreview.style.display = "block";
-        st.textContent = dropped ? "Tayyor (ekran yopilgan edi)" : `Tayyor (${Math.round(vidBlob.size / 1024)} KB)`;
-      } else st.textContent = "Bo‘sh video (Chromeda sinang)";
-    };
-
-    document.getElementById("dlVidBtn").onclick = () => {
-      if (!vidBlob) return showToast("Avval Render bosing.");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(vidBlob);
-      a.download = `uzcreator-video.${vidBlob.type.includes("mp4") ? "mp4" : "webm"}`; a.click();
-    };
-
-    // Image AI with wrapped text
-    const imgCanvas = document.getElementById("imgCanvas");
-    const imgCtx = imgCanvas.getContext("2d");
-    const imgPreview = document.getElementById("imgPreview");
-    let imgDataUrl = "";
-
     document.getElementById("genImgBtn").onclick = async () => {
-      const prompt = inputEl.value.trim() || "Futuristic Uzbekistan tech city";
-      const engine = document.getElementById("imgEngine").value;
-      const [w, h] = document.getElementById("imgSize").value.split("x").map(Number);
-      const st = document.getElementById("imgStatus");
-      imgCanvas.width = w; imgCanvas.height = h;
-      const apiKey = unpackKey(vault.apiKeyEnc);
-
-      if (engine === "gemini_img" && apiKey) {
-        st.textContent = "Gemini rasm chizmoqda...";
-        try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`,
-            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } }) }
-          );
-          const data = await res.json();
-          const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-          if (b64) { imgDataUrl = `data:image/png;base64,${b64}`; imgPreview.src = imgDataUrl; imgPreview.style.display = "block"; st.textContent = "Tayyor"; return; }
-        } catch {}
-      }
-
-      const g = imgCtx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, "#07131d"); g.addColorStop(0.5, "#0e7490"); g.addColorStop(1, "#f59e0b");
-      imgCtx.fillStyle = g; imgCtx.fillRect(0, 0, w, h);
-      imgCtx.fillStyle = "rgba(4,12,19,0.62)"; imgCtx.fillRect(48, 48, w - 96, h - 96);
-      imgCtx.fillStyle = "#f59e0b"; imgCtx.font = "700 34px sans-serif"; imgCtx.fillText("UzCreator AI • Poster", 88, 128);
-      imgCtx.fillStyle = "#fff"; imgCtx.font = "800 46px sans-serif";
-      drawWrapped(imgCtx, prompt, 88, h * 0.36, w - 176, 58, 5);
-      imgDataUrl = imgCanvas.toDataURL("image/png");
-      imgPreview.src = imgDataUrl; imgPreview.style.display = "block";
-      st.textContent = "Poster tayyor";
-    };
-    document.getElementById("dlImgBtn").onclick = () => {
-      if (!imgDataUrl) return showToast("Avval Rasm yarating.");
-      const a = document.createElement("a"); a.href = imgDataUrl; a.download = "uzcreator-image.png"; a.click();
-    };
-
-    // Plugins with https validation
-    function renderPlugins() {
-      const box = document.getElementById("pluginList"); box.innerHTML = "";
-      (vault.plugins || []).forEach((p, i) => {
-        const row = document.createElement("div"); row.className = "plugin-item";
-        row.innerHTML = `<div><strong>${esc(p.name)}</strong><div style="color:var(--muted);font-size:11px">${esc(p.rule || "")}</div></div>`;
-        const b = document.createElement("button"); b.className = "btn"; b.textContent = p.enabled ? "ON" : "OFF";
-        b.onclick = () => { vault.plugins[i].enabled = !vault.plugins[i].enabled; pluginsJson.value = JSON.stringify(vault.plugins, null, 2); saveVault(); renderPlugins(); };
-        row.appendChild(b); box.appendChild(row);
-      });
-    }
-    document.getElementById("fetchPluginsBtn").onclick = async () => {
-      const url = pluginUrlInput.value.trim();
-      if (!/^https:\/\//i.test(url)) return showToast("Faqat https:// URL ruxsat etiladi.");
-      try {
-        const res = await fetch(url); const data = await res.json();
-        const arr = Array.isArray(data) ? data : data?.plugins;
-        if (!Array.isArray(arr)) throw new Error("JSON massiv kerak");
-        vault.plugins = arr.filter(x => x && x.name).slice(0, 20).map(x => ({ name: String(x.name).slice(0, 40), enabled: x.enabled !== false, rule: String(x.rule || "").slice(0, 140) }));
-        vault.pluginUrl = url; pluginsJson.value = JSON.stringify(vault.plugins, null, 2);
-        saveVault(); renderPlugins(); showToast(`${vault.plugins.length} ta plugin yuklandi`);
-      } catch (e) { showToast(`Xato: ${e.message}`); }
-    };
-    document.getElementById("savePluginsBtn").onclick = () => {
-      vault.persona = personaSelect.value; vault.ctxCount = Number(ctxCountSelect.value) || 4;
-      vault.temperature = Math.min(2, Math.max(0, Number(tempInput.value) || 0.7));
-      vault.topP = Math.min(1, Math.max(0.1, Number(topPInput.value) || 0.95));
-      vault.maxOutputTokens = Math.min(4096, Math.max(128, Number(maxOutInput.value) || 768));
-      try {
-        const arr = JSON.parse(pluginsJson.value);
-        if (Array.isArray(arr)) vault.plugins = arr.filter(x => x && x.name).slice(0, 20);
-      } catch { return showToast("JSON noto‘g‘ri"); }
-      saveVault(); renderPlugins(); showToast("Saqlandi");
-    };
-
-    // Tabs & Modal
-    const panels = { video: videoPanel, image: imagePanel, plugins: pluginPanel };
-    document.querySelectorAll(".tab").forEach(b => {
-      b.onclick = () => {
-        document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
-        b.classList.add("active");
-        Object.values(panels).forEach(p => p.classList.remove("show"));
-        if (panels[b.dataset.mode]) panels[b.dataset.mode].classList.add("show");
-        if (b.dataset.mode === "plugins") {
-          personaSelect.value = vault.persona; ctxCountSelect.value = vault.ctxCount;
-          tempInput.value = vault.temperature; topPInput.value = vault.topP; maxOutInput.value = vault.maxOutputTokens;
-          pluginUrlInput.value = vault.pluginUrl || ""; pluginsJson.value = JSON.stringify(vault.plugins || [], null, 2);
-          renderPlugins();
-        }
-      };
-    });
-
-    const modal = document.getElementById("modal");
-    document.getElementById("settingsBtn").onclick = () => {
-      apiKeyInput.value = unpackKey(vault.apiKeyEnc); endpointInput.value = vault.endpoint;
-      modelInput.value = vault.model; limitInput.value = Math.min(TOKEN_CAP, vault.tokenLimit);
-      modal.classList.add("open");
-    };
-    document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
-    document.getElementById("saveApiBtn").onclick = () => {
-      vault.apiKeyEnc = packKey(apiKeyInput.value.trim());
-      vault.endpoint = endpointInput.value.trim();
-      vault.model = modelInput.value.trim() || DEFAULT_MODEL;
-      vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
-      saveVault(); modal.classList.remove("open"); showToast("API saqlandi");
-    };
-
-    document.getElementById("form").onsubmit = (e) => {
-      e.preventDefault(); const t = inputEl.value.trim(); if (!t) return;
-      inputEl.value = ""; sendPrompt(t, vault.voiceOn);
-    };
-    document.getElementById("clearChatBtn").onclick = () => { activeChat().messages = []; saveVault(); renderChat(); showToast("Tozalandi"); };
-
-    // Lightweight inline Service Worker (best-effort on HTTPS)
-    if ("serviceWorker" in navigator && location.protocol === "https:") {
-      const swCode = `self.addEventListener("install",e=>self.skipWaiting());self.addEventListener("fetch",e=>{if(e.request.method==="GET")e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});`;
-      const swUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
-      navigator.serviceWorker.register(swUrl).catch(() => {});
-    }
-
-    applyRatio();
-    paintScene("UzCreator AI", "Video Studio tayyor", 0.35, "neon");
-    applySession();
-  </script>
-</body>
-</html>
+      const p = inputEl.value.trim() || "Nexia 2 modern
