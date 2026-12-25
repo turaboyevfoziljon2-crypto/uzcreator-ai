@@ -70,7 +70,6 @@
 
     .app { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 980px; margin: 0 auto; padding-bottom: var(--banner-lift); }
 
-    /* TUZATILGAN TOPBAR: matn va tugmalar hech qachon chaplashmaydi */
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 8px 10px; background: var(--glass); border-bottom: 1px solid var(--border); flex-shrink: 0;
@@ -125,7 +124,7 @@
     .msg { max-width: 92%; padding: 11px 13px; border-radius: var(--radius); line-height: 1.55; font-size: 13.5px; word-break: break-word; }
     .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(2,132,199,0.88), rgba(14,116,144,0.88)); color: #fff; white-space: pre-wrap; border: 1px solid rgba(186,230,253,0.3); }
     .msg.ai { align-self: flex-start; background: var(--glass); border: 1px solid var(--border); }
-    .msg.err { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.62); white-space: pre-wrap; }
+    .msg.err { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.62); }
     .meta { font-size: 10px; color: var(--muted); margin-bottom: 5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
     .md-p { margin: 0 0 7px; } .md-p:last-child { margin-bottom: 0; }
     .md-ul { margin: 4px 0 7px 18px; padding: 0; list-style: disc; }
@@ -174,7 +173,7 @@
   <section class="auth-screen" id="authScreen">
     <div class="auth-card glass-surface">
       <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI Kirish</h2>
-      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">F1_UZZ akkaunti Operator sifatida taniladi; Gemini yoki Claude API key’ni ⚙ API ga kiriting.</p>
+      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">F1_UZZ akkaunti Operator sifatida taniladi. API kalit Vercel proxy’da saqlanadi; ixtiyoriy lokal kalitni ⚙ API ga kiritishingiz mumkin.</p>
       <div class="field"><label>Ismingiz</label><input id="authName" placeholder="F1_UZZ yoki ismingiz" autocomplete="username" /></div>
       <div class="field"><label>Parol (kamida 4 belgi)</label><input id="authPass" type="password" placeholder="Parolingizni kiriting" autocomplete="current-password" /></div>
       <div style="display:flex;gap:8px;margin-top:12px">
@@ -218,7 +217,7 @@
           <div class="brand-title" id="userTitle">UzCreator AI</div>
           <div class="brand-sub">
             <span id="chatTitleShort">Yangi chat</span>
-            <span class="pill" id="providerBadge">GEMINI</span>
+            <span class="pill" id="providerBadge">PROXY</span>
             <span class="pill" id="tokenBadge">0 / 100k</span>
             <span id="latencyBadge">0ms</span>
           </div>
@@ -247,8 +246,8 @@
         <div class="field">
           <label>Rejim</label>
           <select id="imgEngine">
-            <option value="auto">Auto (Gemini → Canvas)</option>
-            <option value="api">Faqat Gemini API</option>
+            <option value="auto">Auto (Proxy → Canvas)</option>
+            <option value="api">Faqat Proxy API</option>
             <option value="visual">Visual Canvas</option>
           </select>
         </div>
@@ -356,18 +355,22 @@
 
   <div class="modal-backdrop" id="modal">
     <div class="modal glass-surface">
-      <h3 style="margin:0 0 10px">UzCreator AI — Gemini & Claude API</h3>
+      <h3 style="margin:0 0 10px">UzCreator AI — Proxy & Operator API</h3>
       <div class="field">
-        <label>API Key (Gemini AIza... yoki Claude sk-ant-...)</label>
+        <label>Operator Token (F1_UZZ uchun, ixtiyoriy)</label>
+        <input id="operatorTokenInput" type="password" placeholder="uzc_op_f1uzz_2026" />
+      </div>
+      <div class="field">
+        <label>Ixtiyoriy lokal API Key (fallback)</label>
         <input id="apiKeyInput" type="password" placeholder="AIza... yoki sk-ant-..." />
       </div>
       <div class="grid2">
         <div class="field">
           <label>Provayder</label>
           <select id="providerSelect">
-            <option value="auto">Auto (Key bo‘yicha)</option>
             <option value="gemini">Gemini</option>
             <option value="claude">Claude</option>
+            <option value="auto">Auto (Key bo‘yicha)</option>
           </select>
         </div>
         <div class="field">
@@ -377,10 +380,10 @@
       </div>
       <div class="grid2">
         <div class="field"><label>Kunlik Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
-        <div class="field"><label>Gemini Rasm Model</label><input id="gemImgModelInput" value="imagen-3.0-generate-002" /></div>
+        <div class="field"><label>Gemini Rasm Model</label><input id="gemImgModelInput" value="gemini-2.5-flash-image" /></div>
       </div>
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <button class="btn" id="testApiBtn" type="button">🔌 Test API</button>
+        <button class="btn" id="testApiBtn" type="button">🔌 Test Proxy</button>
         <div style="display:flex;gap:8px">
           <button class="btn" id="closeModal" type="button">Bekor</button>
           <button class="btn primary" id="saveApiBtn" type="button">Saqlash</button>
@@ -396,9 +399,10 @@
       if (el) el.textContent = "JS xato: " + (e.message || "noma'lum");
     });
 
+    const PROXY_BASE = "https://uzcreator-ai.vercel.app";
     const TOKEN_CAP = 100000;
     const GEMINI_TEXT_CHAIN = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
-    const GEMINI_IMG_CHAIN = ["imagen-3.0-generate-002", "gemini-2.5-flash-image"];
+    const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image", "imagen-3.0-generate-002"];
     const CLAUDE_TEXT_CHAIN = ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"];
     const REQUEST_TIMEOUT_MS = 30000;
     const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -412,7 +416,7 @@
     };
 
     const DEFAULT_PLUGINS = [
-      { name: "image_studio", enabled: true, rule: "Generate images directly via Gemini API when requested." },
+      { name: "image_studio", enabled: true, rule: "Generate images directly via proxy API when requested." },
       { name: "auto_fallback", enabled: true, rule: "Retry backup models automatically on transient errors." }
     ];
 
@@ -424,8 +428,8 @@
       concise: `${IDENTITY_RULE} Maksimum 3-4 gapda, token tejab javob ber.`
     };
 
-    const USERS_KEY = "uzc_users_v31";
-    const SESSION_KEY = "uzc_session_v31";
+    const USERS_KEY = "uzc_users_v32";
+    const SESSION_KEY = "uzc_session_v32";
     const memStore = new Map();
 
     const storageGet = (k) => { try { return localStorage.getItem(k); } catch { return memStore.get(k) || null; } };
@@ -483,8 +487,8 @@
     function createDefaultVault() {
       const id = "chat_" + Date.now();
       return {
-        theme: "studio", apiKeyEnc: "", providerPref: "auto", model: "",
-        gemImgModel: "imagen-3.0-generate-002", pluginUrl: "",
+        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "",
+        gemImgModel: "gemini-2.5-flash-image", pluginUrl: "",
         tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
         persona: "uzcreator", ctxCount: 4, temperature: 0.6, topP: 0.9, maxOutputTokens: 1024,
         extraImageModels: [], customChips: [],
@@ -493,7 +497,7 @@
       };
     }
 
-    function vaultKey() { return `uzc_vault_v31_${session?.id || "guest"}`; }
+    function vaultKey() { return `uzc_vault_v32_${session?.id || "guest"}`; }
 
     function loadVault() {
       const def = createDefaultVault();
@@ -524,6 +528,45 @@
     const effectiveApiKey = () => unpackKey(vault.apiKeyEnc);
     const activeProvider = () => detectProvider(effectiveApiKey(), vault.providerPref);
 
+    async function callProxyChat(payload, signal) {
+      const res = await fetch(`${PROXY_BASE}/api/chat`, {
+        method: "POST",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Operator-Key": isOperator() ? (vault.operatorToken || "") : ""
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function extractTextFromProxy(data, provider) {
+      if (typeof data?.text === "string" && data.text.trim()) return data.text;
+      if (provider === "claude") {
+        return (data?.content || []).map(c => c.text || "").join("");
+      }
+      const candidates = data?.candidates || [];
+      return candidates.flatMap(c => (c?.content?.parts || []).map(p => p.text || "")).join("");
+    }
+
+    function extractImageFromProxy(data) {
+      if (typeof data?.image === "string" && data.image) {
+        return data.image.startsWith("data:") ? data.image : `data:image/png;base64,${data.image}`;
+      }
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const imgPart = parts.find(p => p?.inlineData?.data);
+      if (imgPart) {
+        const mime = imgPart.inlineData.mimeType || "image/png";
+        return `data:${mime};base64,${imgPart.inlineData.data}`;
+      }
+      const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+      if (b64) return `data:image/png;base64,${b64}`;
+      return "";
+    }
+
     function saveVault() {
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(vault.tokenLimit) || TOKEN_CAP));
       try {
@@ -534,7 +577,7 @@
         storageSet(vaultKey(), JSON.stringify({ ...vault, chats: slimChats }));
       } catch {}
       document.body.dataset.theme = vault.theme;
-      document.getElementById("providerBadge").textContent = activeProvider().toUpperCase();
+      document.getElementById("providerBadge").textContent = PROXY_BASE ? "PROXY" : activeProvider().toUpperCase();
       const badge = document.getElementById("tokenBadge");
       if (isOperator()) { badge.textContent = "∞ OP"; badge.classList.add("op"); }
       else { badge.textContent = `${Math.round(vault.usedTokens / 1000)}k/${Math.round(vault.tokenLimit / 1000)}k`; badge.classList.remove("op"); }
@@ -698,7 +741,7 @@
       el.className = `msg ${role === "user" ? "user" : "ai"} ${isErr ? "err" : ""}`;
       el.innerHTML = `<div class="meta"><span>${role === "user" ? "SIZ" : "UZCREATOR AI"}</span><span>${esc(modelTag)}</span></div>`;
       const body = document.createElement("div");
-      if (role === "user" || isErr) body.textContent = text;
+      if (role === "user") body.textContent = text;
       else body.innerHTML = md(text);
       el.appendChild(body);
       if (imgUrl && /^(data:image\/|https?:\/\/)/i.test(imgUrl)) {
@@ -730,8 +773,8 @@
       const list = q ? ch.messages.filter(m => String(m.text || "").toLowerCase().includes(q)) : ch.messages;
       if (!list.length) {
         addBubble("ai", q ? "Qidiruv bo‘yicha natija topilmadi." : (isOperator()
-          ? "Xush kelibsiz, **F1_UZZ (Operator)**. Gemini & Claude tayyor, token cheksiz."
-          : "Tayyor. **⚙ API** ga Gemini (`AIza...`) yoki Claude (`sk-ant-...`) kalitini kiriting."));
+          ? "Xush kelibsiz, **F1_UZZ (Operator)**. Proxy ulangan, token cheksiz."
+          : "Tayyor. Xabar yozing — so‘rov **Vercel proxy** orqali yuboriladi."));
         return;
       }
       const frag = document.createDocumentFragment();
@@ -782,44 +825,22 @@
       imgCtx.fillStyle = "#fff"; imgCtx.font = "600 28px sans-serif"; imgCtx.fillText(prompt.slice(0, 56), 66, h - 74);
     }
 
-    async function generateGeminiImage(apiKey, prompt, aspectRatio, signal) {
+    async function generateProxyImage(prompt, aspectRatio, signal) {
       const chain = [vault.gemImgModel, ...(vault.extraImageModels || []), ...GEMINI_IMG_CHAIN].filter((v, i, a) => v && a.indexOf(v) === i);
-      let lastErr = "Gemini rasm topilmadi";
-
+      let lastErr = "Proxy rasm qaytarmadi";
       for (const model of chain) {
         try {
-          if (/imagen/i.test(model)) {
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:predict?key=${encodeURIComponent(apiKey)}`,
-              {
-                method: "POST", signal, headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio } })
-              }
-            );
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) { lastErr = `${model}: ${data?.error?.message || res.status}`; continue; }
-            const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-            if (b64) return { url: `data:image/png;base64,${b64}`, source: model };
-          } else {
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-              {
-                method: "POST", signal, headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: prompt }] }],
-                  generationConfig: { responseModalities: ["IMAGE", "TEXT"] }
-                })
-              }
-            );
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) { lastErr = `${model}: ${data?.error?.message || res.status}`; continue; }
-            const parts = data?.candidates?.[0]?.content?.parts || [];
-            const imgPart = parts.find(p => p?.inlineData?.data);
-            if (imgPart) {
-              const mime = imgPart.inlineData.mimeType || "image/png";
-              return { url: `data:${mime};base64,${imgPart.inlineData.data}`, source: model };
-            }
-          }
+          const data = await callProxyChat({
+            provider: "gemini",
+            mode: "image",
+            model,
+            aspectRatio,
+            prompt,
+            messages: [{ role: "user", text: prompt }]
+          }, signal);
+          const url = extractImageFromProxy(data);
+          if (url) return { url, source: model };
+          lastErr = `${model}: rasm maydoni bo‘sh`;
         } catch (e) {
           if (e.name === "AbortError") throw e;
           lastErr = `${model}: ${e.message}`;
@@ -836,16 +857,14 @@
       const styleKey = document.getElementById("imgStyle").value || "manga";
       imgCanvas.width = w; imgCanvas.height = h;
 
-      const apiKey = effectiveApiKey();
-      const provider = activeProvider();
       const enhanced = `${prompt.trim()}, ${STYLE_MAP[styleKey] || STYLE_MAP.manga}`;
-      let reason = "Gemini kalit yo‘q";
+      let reason = "Canvas rejimi";
 
-      if (engine !== "visual" && apiKey && provider === "gemini") {
+      if (engine !== "visual" && PROXY_BASE) {
         const ctrl = new AbortController();
         const tm = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
         try {
-          const out = await generateGeminiImage(apiKey, enhanced, aspectRatio, ctrl.signal);
+          const out = await generateProxyImage(enhanced, aspectRatio, ctrl.signal);
           clearTimeout(tm);
           lastImgUrl = out.url;
           imgPreview.src = lastImgUrl; imgPreview.style.display = "block";
@@ -853,10 +872,8 @@
           return out;
         } catch (e) {
           clearTimeout(tm);
-          reason = e.message || "Gemini xato";
+          reason = e.message || "Proxy rasm xato";
         }
-      } else if (engine !== "visual" && provider === "claude") {
-        reason = "Claude rasm bermaydi";
       }
 
       drawVisualFallback(prompt, w, h, styleKey, reason);
@@ -866,96 +883,43 @@
       return { url: lastImgUrl, source: `Canvas (${reason})` };
     }
 
-    // Gemini SSE & Claude
-    async function readGeminiSSE(res, t0, onChunk) {
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "", text = "", tokens = 0, first = true;
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n"); buf = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const raw = line.slice(6).trim();
-          if (!raw || raw === "[DONE]") continue;
-          try {
-            const obj = JSON.parse(raw);
-            const delta = obj?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
-            if (delta) {
-              if (first) { document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`; first = false; }
-              text += delta; onChunk(text);
-            }
-            if (obj?.usageMetadata?.totalTokenCount) tokens = Number(obj.usageMetadata.totalTokenCount);
-          } catch {}
-        }
-      }
-      return { text, tokens };
-    }
+    async function callProxyText(provider, sys, slice, signal, t0, onChunk) {
+      const baseChain = provider === "claude" ? CLAUDE_TEXT_CHAIN : GEMINI_TEXT_CHAIN;
+      const chain = [vault.model, ...baseChain].filter((v, i, a) => v && !/gemini-2\.0/i.test(v) && a.indexOf(v) === i);
+      const messages = provider === "claude"
+        ? slice.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }))
+        : slice.map(m => ({ role: m.role === "user" ? "user" : "model", text: m.text }));
 
-    async function callGeminiText(apiKey, sys, slice, signal, t0, onChunk) {
-      const chain = [vault.model, ...GEMINI_TEXT_CHAIN].filter((v, i, a) => v && !/gemini-2\.0/i.test(v) && a.indexOf(v) === i);
-      const contents = slice.map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
       let lastErr = null;
       for (const model of chain) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(url, {
-            method: "POST", signal, headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: sys }] },
-              generationConfig: { temperature: vault.temperature, topP: vault.topP, maxOutputTokens: vault.maxOutputTokens },
-              contents
-            })
-          });
-          if (!res.ok) { const err = await res.json().catch(() => ({})); lastErr = new Error(`${model}: ${err?.error?.message || res.status}`); continue; }
-          if (res.body) {
-            const out = await readGeminiSSE(res, t0, onChunk);
-            if (out.text.trim()) return { ...out, model };
-          }
-        } catch (e) { if (e.name === "AbortError") throw e; lastErr = e; }
-      }
-      throw lastErr || new Error("Gemini javob bermadi");
-    }
-
-    async function callClaudeText(apiKey, sys, slice, signal, t0, onChunk) {
-      const chain = [vault.model, ...CLAUDE_TEXT_CHAIN].filter((v, i, a) => v && a.indexOf(v) === i);
-      const messages = slice.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
-      let lastErr = null;
-      for (const model of chain) {
-        try {
-          const res = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST", signal,
-            headers: {
-              "Content-Type": "application/json",
-              "x-api-key": apiKey,
-              "anthropic-version": "2023-06-01",
-              "anthropic-dangerous-direct-browser-access": "true"
-            },
-            body: JSON.stringify({ model, system: sys, max_tokens: vault.maxOutputTokens, temperature: vault.temperature, messages })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) { lastErr = new Error(`${model}: ${data?.error?.message || res.status}`); continue; }
-          const text = (data?.content || []).map(c => c.text || "").join("");
+          const data = await callProxyChat({
+            provider,
+            model,
+            system: sys,
+            temperature: vault.temperature,
+            top_p: vault.topP,
+            max_tokens: vault.maxOutputTokens,
+            messages
+          }, signal);
+          const text = extractTextFromProxy(data, provider);
           if (text.trim()) {
             document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`;
             onChunk(text);
-            const tokens = (data?.usage?.input_tokens || 0) + (data?.usage?.output_tokens || 0);
+            const tokens = (data?.usage?.input_tokens || 0) + (data?.usage?.output_tokens || 0) || (data?.usageMetadata?.totalTokenCount || 0);
             return { text, tokens, model };
           }
-        } catch (e) { if (e.name === "AbortError") throw e; lastErr = e; }
+          lastErr = new Error(`${model}: bo‘sh javob`);
+        } catch (e) {
+          if (e.name === "AbortError") throw e;
+          lastErr = e;
+        }
       }
-      throw lastErr || new Error("Claude javob bermadi");
+      throw lastErr || new Error("Proxy javob bermadi");
     }
 
     async function sendPrompt(text) {
       const ch = activeChat();
-      const apiKey = effectiveApiKey();
-      if (!apiKey) {
-        addBubble("ai", "API key kiritilmagan. **⚙ API** ga Gemini (`AIza...`) yoki Claude (`sk-ant-...`) kalitini kiriting.", true);
-        return;
-      }
       const est = Math.max(30, Math.ceil(text.length / 3));
       if (!isOperator() && vault.usedTokens + est > vault.tokenLimit) {
         addBubble("ai", "Kunlik token limiti tugadi.", true);
@@ -976,7 +940,7 @@
       const looksLikeImage = activeTabMode === "image" || /(rasm|chiz|poster|tasvir|draw|image|art|manga|avatar)/i.test(text);
 
       if (looksLikeImage && hasPlugin("image_studio") && provider === "gemini") {
-        document.getElementById("imgStatus").textContent = "Gemini rasm yaratmoqda...";
+        document.getElementById("imgStatus").textContent = "Proxy rasm yaratmoqda...";
         const resImg = await createImage(text, null, "1280x720");
         document.getElementById("imgStatus").textContent = `Tayyor (${resImg.source})`;
         const reply = `Rasm tayyor — ${resImg.source}.`;
@@ -1010,9 +974,7 @@
           if (dist < 160) chatEl.scrollTop = chatEl.scrollHeight;
         };
 
-        const out = provider === "claude"
-          ? await callClaudeText(apiKey, sys, slice, activeController.signal, t0, onChunk)
-          : await callGeminiText(apiKey, sys, slice, activeController.signal, t0, onChunk);
+        const out = await callProxyText(provider, sys, slice, activeController.signal, t0, onChunk);
 
         clearTimeout(timer);
         aiBody.innerHTML = md(out.text);
@@ -1024,7 +986,7 @@
       } catch (e) {
         clearTimeout(timer);
         aiBubble.classList.add("err");
-        aiBody.textContent = e.name === "AbortError" ? "Vaqt tugadi." : (e.message || "Xato.");
+        aiBody.innerHTML = md(e.name === "AbortError" ? "Vaqt tugadi." : (e.message || "Xato."));
       } finally {
         activeController = null;
       }
@@ -1151,47 +1113,37 @@
     const modal = document.getElementById("modal");
     const apiTestStatus = document.getElementById("apiTestStatus");
     document.getElementById("settingsBtn").onclick = () => {
+      operatorTokenInput.value = vault.operatorToken || "";
       apiKeyInput.value = unpackKey(vault.apiKeyEnc);
-      providerSelect.value = vault.providerPref || "auto";
+      providerSelect.value = vault.providerPref || "gemini";
       modelInput.value = vault.model || "";
-      gemImgModelInput.value = vault.gemImgModel || "imagen-3.0-generate-002";
+      gemImgModelInput.value = vault.gemImgModel || "gemini-2.5-flash-image";
       limitInput.value = Math.min(TOKEN_CAP, vault.tokenLimit);
       apiTestStatus.textContent = "";
       modal.classList.add("open");
     };
     document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
     document.getElementById("saveApiBtn").onclick = () => {
+      vault.operatorToken = operatorTokenInput.value.trim();
       vault.apiKeyEnc = packKey(apiKeyInput.value);
       vault.providerPref = providerSelect.value;
       vault.model = modelInput.value.trim();
-      vault.gemImgModel = gemImgModelInput.value.trim() || "imagen-3.0-generate-002";
+      vault.gemImgModel = gemImgModelInput.value.trim() || "gemini-2.5-flash-image";
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
-      saveVault(); modal.classList.remove("open"); showToast("API saqlandi");
+      saveVault(); modal.classList.remove("open"); showToast("Sozlamalar saqlandi");
     };
     document.getElementById("testApiBtn").onclick = async () => {
-      const key = cleanKey(apiKeyInput.value) || effectiveApiKey();
-      if (!key) { apiTestStatus.textContent = "Kalit yo‘q."; return; }
-      const prov = detectProvider(key, providerSelect.value);
-      apiTestStatus.textContent = `${prov.toUpperCase()} tekshirilmoqda...`;
+      const prov = detectProvider(cleanKey(apiKeyInput.value) || effectiveApiKey(), providerSelect.value);
+      apiTestStatus.textContent = `${PROXY_BASE}/api/chat tekshirilmoqda...`;
       try {
-        if (prov === "claude") {
-          const res = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-            body: JSON.stringify({ model: modelInput.value.trim() || "claude-3-5-haiku-20241022", max_tokens: 12, messages: [{ role: "user", content: "hi" }] })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-        } else {
-          const m = modelInput.value.trim() || "gemini-2.5-flash";
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contents: [{ parts: [{ text: "hi" }] }] })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-        }
-        apiTestStatus.textContent = `OK — ${prov.toUpperCase()} ulanmoqda.`;
+        const data = await callProxyChat({
+          provider: prov,
+          model: modelInput.value.trim() || (prov === "claude" ? "claude-3-5-haiku-20241022" : "gemini-2.5-flash"),
+          max_tokens: 16,
+          messages: [{ role: "user", text: "hi" }]
+        });
+        const txt = extractTextFromProxy(data, prov);
+        apiTestStatus.textContent = `OK — Proxy ulanmoqda (${txt ? txt.slice(0, 24) : "200"}).`;
       } catch (e) { apiTestStatus.textContent = `Xato: ${e.message}`; }
     };
 
