@@ -168,7 +168,7 @@
 
   <section class="auth-screen" id="authScreen">
     <div class="auth-card glass-surface">
-      <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI Kirish</h2>
+      <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI (Demo) Kirish</h2>
       <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">F1_UZZ akkaunti Operator sifatida taniladi. API kalit Vercel proxy’da saqlanadi; Local AI Studio offline/proxy xatosida ham rasm chiza oladi.</p>
       <div class="field"><label>Ismingiz</label><input id="authName" placeholder="F1_UZZ yoki ismingiz" autocomplete="username" /></div>
       <div class="field"><label>Parol (kamida 4 belgi)</label><input id="authPass" type="password" placeholder="Parolingizni kiriting" autocomplete="current-password" /></div>
@@ -211,7 +211,7 @@
         <button class="menu-btn" id="menuBtn" type="button" aria-label="Tarix">☰</button>
         <div class="logo-u"><span>U</span></div>
         <div class="brand-info">
-          <div class="brand-title" id="userTitle">UzCreator AI</div>
+          <div class="brand-title" id="userTitle">UzCreator AI (Demo)</div>
           <div class="brand-sub">
             <span id="chatTitleShort">Yangi chat</span>
             <span class="pill" id="providerBadge">PROXY</span>
@@ -410,7 +410,7 @@
   <div class="modal-backdrop" id="modal">
     <div class="modal glass-surface">
       <h3 style="margin:0 0 10px">UzCreator AI — Proxy & Operator API</h3>
-      <div class="field"><label>Operator Token (F1_UZZ uchun, ixtiyoriy)</label><input id="operatorTokenInput" type="password" placeholder="uzc_op_f1uzz_2026" /></div>
+      <div class="field"><label>Operator Token (F1_UZZ uchun, ixtiyoriy)</label><input id="operatorTokenInput" type="password" placeholder="Operator token" /></div>
       <div class="field"><label>Ixtiyoriy lokal API Key (fallback)</label><input id="apiKeyInput" type="password" placeholder="AIza... yoki sk-ant-..." /></div>
       <div class="grid2">
         <div class="field"><label>Provayder</label><select id="providerSelect"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="auto">Auto (Key bo‘yicha)</option></select></div>
@@ -514,7 +514,19 @@
 
     const USERS_KEY = "uzc_users_v41", SESSION_KEY = "uzc_session_v41", memStore = new Map();
     const storageGet = (k) => { try { return localStorage.getItem(k); } catch { return memStore.get(k) || null; } };
-    const storageSet = (k, v) => { try { localStorage.setItem(k, v); } catch { memStore.set(k, v); } };
+    const storageSet = (k, v) => {
+      try { localStorage.setItem(k, v); }
+      catch {
+        memStore.set(k, v);
+        try {
+          const parsed = JSON.parse(v);
+          if (Array.isArray(parsed?.chats)) {
+            parsed.chats = parsed.chats.slice(0, 8).map(c => ({ id: c.id, title: c.title, messages: (c.messages || []).slice(-12).map(m => ({ role: m.role, text: m.text, err: m.err })) }));
+            localStorage.setItem(k, JSON.stringify(parsed));
+          }
+        } catch {}
+      }
+    };
     const storageDel = (k) => { try { localStorage.removeItem(k); } catch {} memStore.delete(k); };
 
     let session = null;
@@ -648,7 +660,7 @@
       }
     };
 
-    // TTS (3 ovoz: Yosh bola, Erkak, Ayol + Audio fallback)
+    // TTS (AndroidTTS ko'prigi -> speechSynthesis -> /api/tts fallback)
     let cachedVoices = [], currentAudio = null;
     if ("speechSynthesis" in window) {
       const refreshVoices = () => { cachedVoices = speechSynthesis.getVoices() || []; };
@@ -663,6 +675,9 @@
       return list.find(v => hints.some(h => v.name.toLowerCase().includes(h))) || list[0];
     }
     function stopSpeech() {
+      if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") {
+        try { window.AndroidTTS.stop(); } catch {}
+      }
       if ("speechSynthesis" in window) {
         try { speechSynthesis.cancel(); } catch {}
       }
@@ -676,6 +691,14 @@
       if (!clean) return;
       const cfg = VOICE_CFG[profile] || VOICE_CFG.female;
       stopSpeech();
+
+      if (window.AndroidTTS && typeof window.AndroidTTS.speak === "function") {
+        try {
+          window.AndroidTTS.speak(clean.slice(0, 600), profile);
+          showToast(`O‘qilmoqda: ${cfg.label}`);
+          return;
+        } catch {}
+      }
 
       if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
         const voices = speechSynthesis.getVoices() || [];
@@ -754,7 +777,16 @@
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(vault.tokenLimit) || TOKEN_CAP));
       snowEnabled = vault.snow !== false;
       try {
-        const slim = vault.chats.slice(0, 30).map(c => ({ id: c.id, title: c.title, messages: c.messages.slice(-40).map(m => ({ role: m.role, text: m.text, err: m.err })) }));
+        const slim = vault.chats.slice(0, 30).map(c => ({
+          id: c.id,
+          title: c.title,
+          messages: c.messages.slice(-40).map(m => ({
+            role: m.role,
+            text: m.text,
+            err: m.err,
+            imgUrl: m.imgUrl && /^https?:\/\//i.test(m.imgUrl) ? m.imgUrl : ""
+          }))
+        }));
         storageSet(vaultKey(), JSON.stringify({ ...vault, chats: slim }));
       } catch {}
       document.body.dataset.theme = vault.theme;
@@ -776,7 +808,7 @@
     window.addEventListener("online", () => { showToast("Internet tiklandi"); syncNetworkBadge(); });
     window.addEventListener("offline", () => { showToast("Internet aloqasi yo‘q"); syncNetworkBadge(); });
 
-    // Auth (qattiq tekshiruv + bloklash + F1_UZZ tasdiq)
+    // Auth
     const OPERATOR_ID = "f1_uzz";
     const LOCKOUT_MAX = 5;
     const LOCKOUT_MS = 60 * 1000;
@@ -848,7 +880,7 @@
     function applySession() {
       if (!session) { authName.value = ""; authPass.value = ""; authScreen.classList.remove("hidden"); authScreen.style.display = "grid"; return; }
       authScreen.classList.add("hidden"); authScreen.style.display = "none";
-      document.getElementById("userTitle").textContent = isOperator() ? "UzCreator · F1_UZZ" : `UzCreator · ${session.name}`;
+      document.getElementById("userTitle").textContent = isOperator() ? "UzCreator · F1_UZZ (Demo)" : `UzCreator · ${session.name} (Demo)`;
       vault = loadVault(); snowEnabled = vault.snow !== false; saveVault(); renderDrawer(); renderChat();
     }
 
@@ -886,7 +918,7 @@
       } catch (e) { showToast(e.message); } finally { importFile.value = ""; }
     };
 
-    // Chat & Markdown (burchakda model nomi ko'rsatilmaydi)
+    // Chat & Markdown
     function md(raw) {
       return String(raw ?? "").split(/```([\s\S]*?)```/g).map((blk, i) => {
         if (i % 2 === 1) return `<pre class="md-pre"><code>${esc(blk.trim())}</code></pre>`;
@@ -933,7 +965,7 @@
     function renderChat(filter = "") {
       const ch = activeChat(); chatEl.innerHTML = ""; const q = filter.trim().toLowerCase();
       const list = q ? ch.messages.filter(m => String(m.text || "").toLowerCase().includes(q)) : ch.messages;
-      if (!list.length) { addBubble("ai", "Tayyor. Rejim, 3 xil ovoz, qor effekti, galereyadan rasm yuklash va pluginlar faol."); return; }
+      if (!list.length) { addBubble("ai", "Tayyor (Demo). Rejim, 3 xil ovoz, qor effekti, galereyadan rasm yuklash va pluginlar faol."); return; }
       list.forEach(m => chatEl.appendChild(createBubble(m.role, m.text, m.err, m.imgUrl).el));
       chatEl.scrollTop = chatEl.scrollHeight;
     }
@@ -985,7 +1017,8 @@
       return ["#130d2b", "#4338ca", "#ec4899", "#fde68a"];
     }
     function renderLocalAIArt(prompt, w, h, styleKey) {
-      const seed = seedFromText(`${prompt}|${styleKey}|${w}x${h}`), [c0, c1, c2, c3] = pickPalette(prompt, styleKey);
+      seedFromText(`${prompt}|${styleKey}|${w}x${h}`);
+      const [c0, c1, c2, c3] = pickPalette(prompt, styleKey);
       const bg = imgCtx.createLinearGradient(0, 0, w, h); bg.addColorStop(0, c0); bg.addColorStop(0.55, c1); bg.addColorStop(1, c0);
       imgCtx.fillStyle = bg; imgCtx.fillRect(0, 0, w, h);
       imgCtx.fillStyle = "rgba(5,13,22,0.75)"; imgCtx.fillRect(36, h - 140, w - 72, 104);
@@ -998,16 +1031,24 @@
       const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`); return data;
     }
     function extractImageFromProxy(data) {
+      if (typeof data?.imageUrl === "string" && data.imageUrl) return data.imageUrl;
+      if (typeof data?.imageBase64 === "string" && data.imageBase64) {
+        const mime = data.mimeType || "image/png";
+        return `data:${mime};base64,${data.imageBase64}`;
+      }
       if (typeof data?.image === "string" && data.image) return data.image.startsWith("data:") ? data.image : `data:image/png;base64,${data.image}`;
       const p = data?.candidates?.[0]?.content?.parts?.find(x => x?.inlineData?.data);
       return p ? `data:${p.inlineData.mimeType || "image/png"};base64,${p.inlineData.data}` : "";
     }
-    async function generateProxyImage(prompt, aspectRatio, signal) {
+    async function generateProxyImage(prompt, aspectRatio, styleKey, signal) {
       const chain = [vault.gemImgModel, ...(vault.extraImageModels || []), ...GEMINI_IMG_CHAIN].filter((v, i, a) => v && a.indexOf(v) === i);
       let lastErr = "Proxy rasm qaytarmadi";
       for (const model of chain) {
-        try { const data = await callProxyChat({ provider: "gemini", mode: "image", model, aspectRatio, prompt, messages: [{ role: "user", text: prompt }] }, signal); const url = extractImageFromProxy(data); if (url) return { url, source: "Proxy AI" }; }
-        catch (e) { if (e.name === "AbortError") throw e; lastErr = `${model}: ${e.message}`; }
+        try {
+          const data = await callProxyChat({ provider: "gemini", mode: "image", model, aspectRatio, style: styleKey, prompt, messages: [{ role: "user", text: prompt }] }, signal);
+          const url = extractImageFromProxy(data);
+          if (url) return { url, source: "Proxy AI" };
+        } catch (e) { if (e.name === "AbortError") throw e; lastErr = `${model}: ${e.message}`; }
       }
       throw new Error(lastErr);
     }
@@ -1018,11 +1059,11 @@
       const enhanced = `${prompt.trim()}, ${STYLE_MAP[styleKey] || STYLE_MAP.studio}`;
       if (engine === "api") {
         const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
-        try { const out = await generateProxyImage(enhanced, aspectRatio, ctrl.signal); clearTimeout(tm); lastImgUrl = out.url; imgPreview.src = lastImgUrl; imgPreview.style.display = "block"; pushGallery(lastImgUrl); return out; } catch (e) { clearTimeout(tm); throw e; }
+        try { const out = await generateProxyImage(enhanced, aspectRatio, styleKey, ctrl.signal); clearTimeout(tm); lastImgUrl = out.url; imgPreview.src = lastImgUrl; imgPreview.style.display = "block"; pushGallery(lastImgUrl); return out; } catch (e) { clearTimeout(tm); throw e; }
       }
       if (engine === "auto" && navigator.onLine !== false) {
         const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 9000);
-        try { const out = await generateProxyImage(enhanced, aspectRatio, ctrl.signal); clearTimeout(tm); lastImgUrl = out.url; imgPreview.src = lastImgUrl; imgPreview.style.display = "block"; pushGallery(lastImgUrl); return out; } catch { clearTimeout(tm); }
+        try { const out = await generateProxyImage(enhanced, aspectRatio, styleKey, ctrl.signal); clearTimeout(tm); lastImgUrl = out.url; imgPreview.src = lastImgUrl; imgPreview.style.display = "block"; pushGallery(lastImgUrl); return out; } catch { clearTimeout(tm); }
       }
       renderLocalAIArt(prompt, w, h, styleKey); lastImgUrl = imgCanvas.toDataURL("image/png"); imgPreview.src = lastImgUrl; imgPreview.style.display = "block"; pushGallery(lastImgUrl);
       return { url: lastImgUrl, source: "Local AI Studio" };
@@ -1057,6 +1098,7 @@
           if (vault.autoSpeak) speakText(reply);
         } catch (e) {
           const errMsg = e?.message || "Rasm yaratishda xato.";
+          document.getElementById("imgStatus").textContent = errMsg;
           ch.messages.push({ role: "ai", text: errMsg, err: true }); saveVault(); addBubble("ai", errMsg, true);
         } finally { setBusyState(false); syncNetworkBadge(); }
         return;
@@ -1094,7 +1136,7 @@
               imageMime: attachment?.mime || "",
               messages: ch.messages.slice(-vault.ctxCount).map(x => ({ role: x.role === "user" ? "user" : "model", text: x.text }))
             }, activeController.signal);
-            raw = data?.text || (data?.candidates || []).flatMap(c => (c?.content?.parts || []).map(p => p.text || "")).join("");
+            raw = data?.reply || data?.text || (data?.candidates || []).flatMap(c => (c?.content?.parts || []).map(p => p.text || "")).join("");
             if (raw.trim()) break;
           } catch (e) { if (e.name === "AbortError") throw e; }
         }
@@ -1183,16 +1225,60 @@
     });
 
     const modal = document.getElementById("modal");
-    document.getElementById("settingsBtn").onclick = () => { operatorTokenInput.value = vault.operatorToken || ""; apiKeyInput.value = unpackKey(vault.apiKeyEnc); providerSelect.value = vault.providerPref || "gemini"; modelInput.value = vault.model || "gemini-3.5-flash-lite"; gemImgModelInput.value = vault.gemImgModel || "gemini-2.5-flash-image"; limitInput.value = vault.tokenLimit; modal.classList.add("open"); };
+    const elOpTok = document.getElementById("operatorTokenInput");
+    const elApiKey = document.getElementById("apiKeyInput");
+    const elProv = document.getElementById("providerSelect");
+    const elModel = document.getElementById("modelInput");
+    const elImgModel = document.getElementById("gemImgModelInput");
+    const elLimit = document.getElementById("limitInput");
+
+    document.getElementById("settingsBtn").onclick = () => {
+      elOpTok.value = vault.operatorToken || "";
+      elApiKey.value = unpackKey(vault.apiKeyEnc);
+      elProv.value = vault.providerPref || "gemini";
+      elModel.value = vault.model || "gemini-3.5-flash-lite";
+      elImgModel.value = vault.gemImgModel || "gemini-2.5-flash-image";
+      elLimit.value = vault.tokenLimit;
+      modal.classList.add("open");
+    };
     document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
-    document.getElementById("saveApiBtn").onclick = () => { vault.operatorToken = operatorTokenInput.value.trim(); vault.apiKeyEnc = packKey(apiKeyInput.value); vault.providerPref = providerSelect.value; vault.model = modelInput.value.trim() || "gemini-3.5-flash-lite"; vault.gemImgModel = gemImgModelInput.value.trim() || "gemini-2.5-flash-image"; vault.tokenLimit = Number(limitInput.value) || TOKEN_CAP; saveVault(); modal.classList.remove("open"); showToast("Saqlandi"); };
+    document.getElementById("saveApiBtn").onclick = () => {
+      vault.operatorToken = elOpTok.value.trim();
+      vault.apiKeyEnc = packKey(elApiKey.value);
+      vault.providerPref = elProv.value;
+      vault.model = elModel.value.trim() || "gemini-3.5-flash-lite";
+      vault.gemImgModel = elImgModel.value.trim() || "gemini-2.5-flash-image";
+      vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(elLimit.value) || TOKEN_CAP));
+      saveVault();
+      modal.classList.remove("open");
+      showToast("Saqlandi");
+    };
     document.getElementById("testApiBtn").onclick = async () => {
       const st = document.getElementById("apiTestStatus"); st.textContent = "Tekshirilmoqda...";
-      try { await callProxyChat({ provider: activeProvider(), model: modelInput.value.trim() || vault.model, max_tokens: 16, messages: [{ role: "user", text: "hi" }] }); st.textContent = "OK — Proxy ishlayapti."; }
-      catch (e) { st.textContent = `Xato: ${e.message}`; }
+      try {
+        await callProxyChat({ provider: activeProvider(), model: elModel.value.trim() || vault.model, max_tokens: 16, messages: [{ role: "user", text: "hi" }] });
+        st.textContent = "OK — Proxy ishlayapti.";
+      } catch (e) { st.textContent = `Xato: ${e.message}`; }
     };
 
-    document.getElementById("genImgBtn").onclick = async () => { const r = await createImage(inputEl.value.trim() || "UzCreator studio art"); activeChat().messages.push({ role: "ai", text: `Rasm tayyor — **${r.source}**.`, imgUrl: r.url }); saveVault(); addBubble("ai", `Rasm tayyor — **${r.source}**.`, false, r.url); };
+    document.getElementById("genImgBtn").onclick = async () => {
+      const statusEl = document.getElementById("imgStatus");
+      const prompt = inputEl.value.trim() || "UzCreator studio art";
+      statusEl.textContent = "Rasm yaratilmoqda...";
+      try {
+        const r = await createImage(prompt);
+        statusEl.textContent = `Tayyor (${r.source})`;
+        const msg = `Rasm tayyor — **${r.source}**.`;
+        activeChat().messages.push({ role: "ai", text: msg, imgUrl: r.url });
+        saveVault();
+        addBubble("ai", msg, false, r.url);
+      } catch (e) {
+        const errMsg = e?.message || "Rasm yaratishda xato.";
+        statusEl.textContent = errMsg;
+        addBubble("ai", errMsg, true);
+        showToast(errMsg);
+      }
+    };
     document.getElementById("dlImgBtn").onclick = () => { if (!lastImgUrl) return showToast("Avval rasm yarating."); const a = document.createElement("a"); a.href = lastImgUrl; a.download = "uzcreator.png"; a.click(); };
     document.getElementById("regenBtn").onclick = () => { if (lastUserPrompt) sendPrompt(lastUserPrompt); };
     document.getElementById("enhanceBtn").onclick = () => { if (inputEl.value.trim()) inputEl.value += ", ultra detailed, 8k"; };
