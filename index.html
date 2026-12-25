@@ -176,7 +176,8 @@
       <div class="field"><label>Ismingiz</label><input id="authName" placeholder="F1_UZZ yoki ismingiz" autocomplete="username" /></div>
       <div class="field"><label>Parol (kamida 4 belgi)</label><input id="authPass" type="password" placeholder="Parolingizni kiriting" autocomplete="current-password" /></div>
       <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="btn primary" style="flex:1" id="authEnterBtn" type="button">Kirish / Yaratish</button>
+        <button class="btn primary" style="flex:1" id="authEnterBtn" type="button">Kirish</button>
+        <button class="btn" id="authRegBtn" type="button">Ro‘yxatdan o‘tish</button>
         <button class="btn" id="authGuestBtn" type="button">Mehmon</button>
       </div>
       <div id="authErr" style="color:#fca5a5;font-size:12px;margin-top:8px"></div>
@@ -805,7 +806,8 @@
     const authScreen = document.getElementById("authScreen"), authName = document.getElementById("authName"), authPass = document.getElementById("authPass"), authErr = document.getElementById("authErr"), authEnterBtn = document.getElementById("authEnterBtn");
     function completeLogin(u) { session = u; storageSet(SESSION_KEY, JSON.stringify(session)); authErr.textContent = ""; applySession(); }
 
-    authEnterBtn.addEventListener("click", async () => {
+    document.getElementById("authRegBtn").onclick = () => authEnterBtn.dispatchEvent(new CustomEvent("click", { detail: "register" }));
+    authEnterBtn.addEventListener("click", async (ev) => {
       const rawName = (authName.value || "").trim(), pass = authPass.value || "", id = rawName.toLowerCase();
       if (!rawName) { authErr.textContent = "Ismingizni kiriting."; return; }
       if (pass.trim().length < 4) { authErr.textContent = "Parol kamida 4 belgidan iborat bo‘lishi kerak."; return; }
@@ -836,6 +838,7 @@
           return;
         }
 
+        if (existing && ev.detail === "register") { authErr.textContent = "Bu nom band. Kirish tugmasini bosing."; return; }
         if (existing) {
           if (!existing.salt || !existing.hash) { recordFail(id); authErr.textContent = "Akkaunt yozuvi buzilgan."; return; }
           if ((await hashSalted(pass, existing.salt)) !== existing.hash) { recordFail(id); authErr.textContent = "Parol noto‘g‘ri."; return; }
@@ -843,6 +846,8 @@
           completeLogin({ id, name: existing.name || rawName, role: "user" });
           return;
         }
+
+        if (ev.detail !== "register") { authErr.textContent = "Bunday akkaunt yo‘q. Nomni tekshiring yoki Ro‘yxatdan o‘tishni bosing."; return; }
 
         const salt = randomSalt(), hash = await hashSalted(pass, salt);
         users[id] = { name: rawName, salt, hash, role: "user", createdAt: Date.now() };
