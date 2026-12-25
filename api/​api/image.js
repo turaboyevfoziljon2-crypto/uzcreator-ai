@@ -1,72 +1,76 @@
-// api/image.js (Vercel Node.js Serverless Function)
-export default async function handler(req, res) {
+import { GoogleGenAI } from "@google/genai";
+
+const ai = new GoogleGenAI({});
+
+const STYLE_MODES = {
+  mentor: "clean educational diagram style, clear focal subject, high readability",
+  concise: "minimalist flat vector icon, crisp edges, zero clutter",
+  deep: "editorial architectural illustration, rich lighting, realistic textures",
+  friendly: "vibrant modern 3D render, soft studio lighting, approachable aesthetic"
+};
+
+function setCors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Operator-Key");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+}
 
+export default async function handler(req, res) {
+  setCors(res);
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
+    return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
 
-  const { prompt = "", style = "", aspectRatio = "1:1" } = req.body || {};
-  const rawPrompt = String(prompt).trim();
-  if (!rawPrompt) {
-    return res.status(400).json({ error: "Prompt is required" });
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY is missing on server" });
-  }
-
-  const finalPrompt = style
-    ? `${style} style: ${rawPrompt}. High detail, clean composition.`
-    : rawPrompt;
+  const requestId = `img_${Date.now().toString(36)}`;
+  const startedAt = Date.now();
 
   try {
-    // Gemini image-capable model endpoint
-    const model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const { prompt, mode = "friendly", aspectRatio = "1:1" } = req.body || {};
+    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+      return res.status(400).json({ ok: false, requestId, error: "Prompt kiritilmadi" });
+    }
 
-    const upstream = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: finalPrompt }] }],
-        generationConfig: {
-          responseModalities: ["IMAGE", "TEXT"],
-          imageConfig: { aspectRatio },
-        },
-      }),
+    const activeMode = STYLE_MODES[mode] ? mode : "friendly";
+
+    // 1. Prompt tahlili va boyitish
+    const analysis = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: `Quyidagi rasm so'rovini tahlil qil (subyekt, muhit, yorug'lik) va ingliz tilida 1 qatorlik aniq image prompt yoz. Uslub: ${STYLE_MODES[activeMode]}. So'rov: ${prompt.trim()}`
     });
 
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return res.status(upstream.status).json({
-        error: data?.error?.message || "Image generation failed",
-      });
+    const refinedPrompt = (analysis.text || prompt).trim();
+
+    // 2. Rasm yaratish
+    const imgRes = await ai.models.generateImages({
+      model: "imagen-3.0-generate-002",
+      prompt: refinedPrompt,
+      config: {
+        numberOfImages: 1,
+        outputMimeType: "image/png",
+        aspectRatio
+      }
+    });
+
+    const base64 = imgRes?.generatedImages?.[0]?.image?.imageBytes;
+    if (!base64) {
+      return res.status(502).json({ ok: false, requestId, error: "Rasm qaytmadi" });
     }
-
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const imgPart = parts.find((p) => p?.inlineData?.data);
-
-    if (!imgPart) {
-      return res.status(502).json({
-        error: "Model did not return an image",
-        text: parts.map((p) => p?.text).filter(Boolean).join("\n"),
-      });
-    }
-
-    const mimeType = imgPart.inlineData.mimeType || "image/png";
-    const base64 = imgPart.inlineData.data;
 
     return res.status(200).json({
-      imageBase64: base64,
-      mimeType,
-      imageUrl: `data:${mimeType};base64,${base64}`,
+      ok: true,
+      requestId,
+      mode: activeMode,
+      refinedPrompt,
+      imageDataUrl: `data:image/png;base64,${base64}`,
+      latencyMs: Date.now() - startedAt
     });
   } catch (err) {
-    return res.status(502).json({ error: err?.message || "Image proxy error" });
+    return res.status(500).json({
+      ok: false,
+      requestId,
+      error: err?.message || "Image proxy xatosi",
+      latencyMs: Date.now() - startedAt
+    });
   }
 }
