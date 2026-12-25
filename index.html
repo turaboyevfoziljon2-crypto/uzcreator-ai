@@ -366,7 +366,7 @@
       <div class="op-box" id="operatorBox" style="display:none">
         <strong style="font-size:12.5px;color:#6ee7b7">OPERATOR PANELI (F1_UZZ)</strong>
         <div class="grid2" style="margin-top:8px">
-          <div class="field"><label>Qo‘shimcha Rasm Model</label><input id="opImgModel" placeholder="gemini-2.5-flash-image" /></div>
+          <div class="field"><label>Qo‘shimcha Rasm Model</label><input id="opImgModel" placeholder="gemini-3.1-flash-image" /></div>
           <div class="field"><label>Yangi Tezkor Chip</label><input id="opChipLabel" placeholder="Masalan: 3D Auto" /></div>
         </div>
         <div class="field"><label>Chip Prompt Matni</label><input id="opChipPrompt" placeholder="Ultra detailed studio render: " /></div>
@@ -421,7 +421,7 @@
       </div>
       <div class="grid2">
         <div class="field"><label>Kunlik Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
-        <div class="field"><label>Gemini Rasm Model</label><input id="gemImgModelInput" value="gemini-2.5-flash-image" /></div>
+        <div class="field"><label>Gemini Rasm Model</label><input id="gemImgModelInput" value="gemini-3.1-flash-image" /></div>
       </div>
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <button class="btn" id="testApiBtn" type="button">🔌 Test Proxy</button>
@@ -446,10 +446,10 @@
     const GEMINI_TEXT_CHAIN = ["gemini-3.5-flash-lite"];
     const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image"];
     const CLAUDE_TEXT_CHAIN = ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"];
-    const REQUEST_TIMEOUT_MS = 20000;
+    const REQUEST_TIMEOUT_MS = 90000;
     const CACHE_TTL_MS = 10 * 60 * 1000;
     const CACHE_MAX = 80;
-    const today = () => new Date().toISOString().slice(0, 10);
+    const today = () => new Date().toLocaleDateString("en-CA");
 
     const PREMIUM_AI_PROFILES = Object.freeze({
       gpt_5_pro:        { provider: "openai",    tier: "premium", temperature: 0.4, topP: 0.88, maxTokens: 1024, reasoning: "high",     cacheTtl: 600 },
@@ -601,7 +601,7 @@
       const id = "chat_" + Date.now();
       return {
         theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "gemini-3.5-flash-lite",
-        gemImgModel: "gemini-2.5-flash-image", pluginUrl: "", tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
+        gemImgModel: "gemini-3.1-flash-image", pluginUrl: "", tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
         persona: "uzcreator", ctxCount: 2, temperature: 0.5, topP: 0.9, maxOutputTokens: 512,
         voiceProfile: "female", autoSpeak: false, snow: true,
         extraImageModels: [], customChips: [], pinned: [], plugins: DEFAULT_PLUGINS.map(p => ({ ...p })),
@@ -616,7 +616,7 @@
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = isOperator() ? Infinity : Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
         raw.model = normalizeModelName(raw.model);
-        if (/imagen-3\.0/i.test(raw.gemImgModel || "")) raw.gemImgModel = "gemini-2.5-flash-image";
+        if (/imagen-3\.0/i.test(raw.gemImgModel || "")) raw.gemImgModel = "gemini-3.1-flash-image";
         if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = def.plugins;
         if (!Array.isArray(raw.extraImageModels)) raw.extraImageModels = [];
         if (!Array.isArray(raw.customChips)) raw.customChips = [];
@@ -1277,7 +1277,7 @@
     document.getElementById("settingsBtn").onclick = () => {
       elOpTok.value = vault.operatorToken || ""; elApiKey.value = unpackKey(vault.apiKeyEnc);
       elProv.value = vault.providerPref || "gemini"; elModel.value = normalizeModelName(vault.model);
-      elImgModel.value = vault.gemImgModel || "gemini-2.5-flash-image";
+      elImgModel.value = vault.gemImgModel || "gemini-3.1-flash-image";
       elLimit.value = isOperator() ? TOKEN_CAP : vault.tokenLimit;
       modal.classList.add("open");
     };
@@ -1285,7 +1285,7 @@
     document.getElementById("saveApiBtn").onclick = () => {
       vault.operatorToken = elOpTok.value.trim(); vault.apiKeyEnc = packKey(elApiKey.value);
       vault.providerPref = elProv.value; vault.model = normalizeModelName(elModel.value);
-      vault.gemImgModel = elImgModel.value.trim() || "gemini-2.5-flash-image";
+      vault.gemImgModel = elImgModel.value.trim() || "gemini-3.1-flash-image";
       vault.tokenLimit = isOperator() ? Infinity : Math.min(TOKEN_CAP, Math.max(1000, Number(elLimit.value) || TOKEN_CAP));
       saveVault(); modal.classList.remove("open"); showToast("Saqlandi");
     };
@@ -1324,6 +1324,93 @@
     document.getElementById("clearChatBtn").onclick = () => { activeChat().messages = []; saveVault(); renderChat(); showToast("Tozalandi"); };
 
     applySession(); syncNetworkBadge();
+  </script>
+  <script>
+    document.body.onclick = null;
+    GEMINI_IMG_CHAIN.splice(0, GEMINI_IMG_CHAIN.length, "gemini-3.1-flash-image");
+    CLAUDE_TEXT_CHAIN.splice(0, CLAUDE_TEXT_CHAIN.length, "claude-haiku-5-5", "claude-sonnet-5-6");
+
+    const oldSave = saveVault;
+    saveVault = function () {
+      if (vault.gemImgModel === "gemini-2.5-flash-image") vault.gemImgModel = "gemini-3.1-flash-image";
+      oldSave();
+      document.getElementById("providerBadge").textContent = effectiveApiKey() ? activeProvider().toUpperCase() : "PROXY";
+    };
+
+    const geminiChat = callProxyChat;
+    callProxyChat = async function (p, signal) {
+      const rules = (vault.plugins || []).filter(x => x.enabled).map(x => `${x.name}: ${x.rule}`).join("; ");
+      const system = `${p.system || ""} ${rules ? "Qo‘shimcha ko‘rsatmalar: " + rules : ""}`.trim();
+      const key = effectiveApiKey();
+      if (!key || activeProvider() !== "claude") return geminiChat({ ...p, system }, signal);
+
+      const history = (p.history || []).filter(h => h.content);
+      while (history[0]?.role === "assistant") history.shift();
+      const content = p.imageData
+        ? [{ type: "image", source: { type: "base64", media_type: p.imageMime || "image/jpeg", data: p.imageData.split(",")[1] } }, { type: "text", text: p.message }]
+        : p.message;
+      const model = String(p.model).startsWith("claude") ? p.model : "claude-haiku-5-5";
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", signal,
+        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        body: JSON.stringify({ model, max_tokens: Math.max(1024, p.max_tokens || 0), ...(system && { system }), messages: [...history, { role: "user", content }] })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error?.message || `Claude HTTP ${res.status}`);
+      return { model, reply: (data.content || []).map(c => c.text || "").join("") };
+    };
+
+    createImage = async function (prompt, mode = null, sizeVal = null) {
+      const engine = mode || document.getElementById("imgEngine").value;
+      const size = sizeVal || document.getElementById("imgSize").value;
+      const [w, h] = size.split("x").map(Number);
+      const style = document.getElementById("imgStyle").value || "studio";
+      const show = url => { lastImgUrl = url; imgPreview.src = url; imgPreview.style.display = "block"; pushGallery(url); };
+      if (engine !== "local_ai") {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 90000);
+        try {
+          const out = await generateProxyImage(`${prompt.trim()}, ${STYLE_MAP[style]}`, w === h ? "1:1" : "16:9", style, ctrl.signal);
+          show(out.url);
+          return out;
+        } catch (e) {
+          if (engine === "api") throw e;
+          showToast("API rasm bermadi: " + e.message);
+        } finally { clearTimeout(tm); }
+      }
+      imgCanvas.width = w; imgCanvas.height = h;
+      renderLocalAIArt(prompt, w, h, style);
+      const url = imgCanvas.toDataURL("image/png");
+      show(url);
+      return { url, source: "Local AI Studio" };
+    };
+
+    const oldSend = sendPrompt;
+    sendPrompt = function (text, attachment) {
+      if (isBusy) return showToast("Javobni kuting");
+      if (activeChat().messages.length) cache.clear();
+      return oldSend(text, attachment);
+    };
+
+    document.getElementById("regenBtn").onclick = () => {
+      if (isBusy) return;
+      const msgs = activeChat().messages;
+      const i = msgs.map(m => m.role).lastIndexOf("user");
+      if (i < 0) return;
+      const u = msgs[i];
+      msgs.splice(i);
+      cache.clear();
+      renderChat();
+      if (!msgs.length) chatEl.innerHTML = "";
+      sendPrompt(u.text, u.imgUrl?.startsWith("data:image") ? { dataUrl: u.imgUrl, mime: "image/jpeg", name: "rasm" } : null);
+    };
+
+    const form = document.getElementById("form"), oldSubmit = form.onsubmit;
+    form.onsubmit = e => {
+      if (isBusy && (!e.submitter || !activeController)) { e.preventDefault(); return showToast("Javobni kuting"); }
+      oldSubmit(e);
+    };
+
+    if (session) { saveVault(); }
   </script>
 </body>
 </html>
