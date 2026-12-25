@@ -1,101 +1,118 @@
+// api/chat.js (Vercel Node.js Serverless Function)
+function parseDataUrl(imageData, fallbackMime) {
+  if (!imageData || typeof imageData !== "string") return null;
+
+  const match = imageData.match(/^data:([^;]+);base64,(.+)$/);
+  if (match) {
+    return { mimeType: match[1], data: match[2] };
+  }
+
+  // Fallback if raw base64 was sent
+  return {
+    mimeType: fallbackMime || "image/jpeg",
+    data: imageData.trim(),
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Operator-Key");
+
   if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-
-  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  const isOp = Boolean(process.env.OPERATOR_TOKEN && req.headers["x-operator-key"] === process.env.OPERATOR_TOKEN);
-  const maxTokens = isOp ? Math.min(body.max_tokens || 1500, 4096) : Math.min(body.max_tokens || 800, 1200);
-  const provider = body.provider || "gemini";
-
-  if (body.mode === "image") {
-    const gemKey = process.env.GEMINI_API_KEY;
-    if (!gemKey) return res.status(500).json({ error: "GEMINI_API_KEY missing" });
-    const prompt = String(body.prompt || messages[messages.length - 1]?.text || "").trim();
-    if (!prompt) return res.status(400).json({ error: "prompt required" });
-
-    const model = body.model || "gemini-2.5-flash-image";
-    if (/imagen/i.test(model)) {
-      const r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:predict?key=${encodeURIComponent(gemKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            instances: [{ prompt }],
-            parameters: { sampleCount: 1, aspectRatio: body.aspectRatio || "1:1" }
-          })
-        }
-      );
-      const text = await r.text();
-      return res.status(r.status).setHeader("Content-Type", "application/json").send(text);
-    }
-
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(gemKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseModalities: ["IMAGE", "TEXT"] }
-        })
-      }
-    );
-    const text = await r.text();
-    return res.status(r.status).setHeader("Content-Type", "application/json").send(text);
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
   }
 
-  if (!messages.length) return res.status(400).json({ error: "messages required" });
-
-  if (provider === "claude") {
-    if (!process.env.CLAUDE_API_KEY) return res.status(500).json({ error: "CLAUDE_API_KEY missing" });
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": process.env.CLAUDE_API_KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({
-        model: body.model || "claude-sonnet-4-20250514",
-        system: body.system || "",
-        max_tokens: maxTokens,
-        temperature: body.temperature ?? 0.6,
-        messages
-      })
-    });
-    const text = await r.text();
-    return res.status(r.status).setHeader("Content-Type", "application/json").send(text);
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({ error: "GEMINI_API_KEY is not configured" });
   }
 
-  const gemKey = process.env.GEMINI_API_KEY;
-  if (!gemKey) return res.status(500).json({ error: "GEMINI_API_KEY missing" });
-  const model = body.model || "gemini-2.5-flash";
-  const contents = messages.map(m => ({
+  const {
+    model = "gemini-2.5-flash-lite",
+    system = "",
+    temperature = 0.5,
+    top_p = 0.9,
+    max_tokens = 512,
+    imageData = "",
+    imageMime = "",
+    messages = [],
+  } = req.body || {};
+
+  const parsedImage = parseDataUrl(imageData, imageMime);
+
+  // Convert client messages to Gemini contents format
+  const contents = (Array.isArray(messages) ? messages : []).map((m) => ({
     role: m.role === "user" ? "user" : "model",
-    parts: [{ text: m.text }]
+    parts: m.text ? [{ text: String(m.text) }] : [],
   }));
 
-  const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(gemKey)}`,
-    {
+  if (parsedImage?.data) {
+    const imagePart = {
+      inlineData: {
+        mimeType: parsedImage.mimeType,
+        data: parsedImage.data,
+      },
+    };
+
+    // Attach to the last user message, or create one if missing
+    let attached = false;
+    for (let i = contents.length - 1; i >= 0; i--) {
+      if (contents[i].role === "user") {
+        contents[i].parts.unshift(imagePart);
+        attached = true;
+        break;
+      }
+    }
+    if (!attached) {
+      contents.push({ role: "user", parts: [imagePart] });
+    }
+  }
+
+  if (!contents.length) {
+    return res.status(400).json({ error: "No messages or image provided" });
+  }
+
+  const geminiBody = {
+    contents,
+    generationConfig: {
+      temperature: Number(temperature) || 0.5,
+      topP: Number(top_p) || 0.9,
+      maxOutputTokens: Number(max_tokens) || 512,
+    },
+  };
+
+  if (system) {
+    geminiBody.systemInstruction = {
+      parts: [{ text: String(system) }],
+    };
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  try {
+    const upstream = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: body.system ? { parts: [{ text: body.system }] } : undefined,
-        generationConfig: {
-          temperature: body.temperature ?? 0.6,
-          topP: body.top_p ?? 0.9,
-          maxOutputTokens: maxTokens
-        },
-        contents
-      })
+      body: JSON.stringify(geminiBody),
+    });
+
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      return res.status(upstream.status).json({
+        error: data?.error?.message || "Gemini upstream error",
+      });
     }
-  );
-  const text = await r.text();
-  return res.status(r.status).setHeader("Content-Type", "application/json").send(text);
+
+    const text = (data?.candidates || [])
+      .flatMap((c) => (c?.content?.parts || []).map((p) => p.text || ""))
+      .join("");
+
+    return res.status(200).json({ text, candidates: data.candidates });
+  } catch (err) {
+    return res.status(502).json({ error: err?.message || "Proxy request failed" });
+  }
 }
