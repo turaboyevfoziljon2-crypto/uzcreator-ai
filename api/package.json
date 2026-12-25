@@ -1,0 +1,6 @@
+{
+  "name": "uzcreator-ai",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@google/genai": "^1.0.0" }
+}
