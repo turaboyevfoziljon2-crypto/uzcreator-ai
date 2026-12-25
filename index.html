@@ -440,9 +440,8 @@
     const PROXY_BASE = "https://uzcreator-ai.vercel.app";
     const TOKEN_CAP = 100000;
     const OPERATOR_ID = "f1_uzz";
-    // Operator PIN/parol hashini o'zingizning haqiqiy parolingiz SHA-256 ga almashtiring (masalan: "F1#9920")
     const OPERATOR_AUTH_SALT = "uzc_op_salt_v1";
-    const OPERATOR_AUTH_HASH = "fb_4d1a8f92c6e1b034"; // fallback tekshiruv uchun; haqiqiy deployda almashtiring
+    const OPERATOR_AUTH_HASH = "fb_4d1a8f92c6e1b034";
 
     const GEMINI_TEXT_CHAIN = ["gemini-3.5-flash-lite"];
     const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image"];
@@ -452,7 +451,6 @@
     const CACHE_MAX = 80;
     const today = () => new Date().toISOString().slice(0, 10);
 
-    // 10 ta Premium AI perimetri (kod darajasida, dizaynga tegmasdan)
     const PREMIUM_AI_PROFILES = Object.freeze({
       gpt_5_pro:        { provider: "openai",    tier: "premium", temperature: 0.4, topP: 0.88, maxTokens: 1024, reasoning: "high",     cacheTtl: 600 },
       claude_4_opus:    { provider: "claude",    tier: "premium", temperature: 0.3, topP: 0.85, maxTokens: 1200, reasoning: "deep",     cacheTtl: 600 },
@@ -515,7 +513,6 @@
       return clean;
     }
 
-    // Qor yog'ish animatsiyasi
     const snowCanvas = document.getElementById("snowCanvas"), snowCtx = snowCanvas.getContext("2d");
     let snowEnabled = true, flakes = [];
     function resizeSnow() {
@@ -653,7 +650,6 @@
       setTimeout(() => URL.revokeObjectURL(url), 1200);
     }
 
-    // Galereyadan rasm biriktirish + siqish
     const imgFileInput = document.getElementById("imgFileInput");
     const attachBar = document.getElementById("attachBar");
     const attachThumb = document.getElementById("attachThumb");
@@ -680,7 +676,6 @@
       } catch { showToast("Rasmni o‘qib bo‘lmadi"); }
     };
 
-    // TTS ko'prigi
     let ttsVoices = [], ttsAudio = null, ttsSeq = 0;
     function loadTtsVoices() { if (!("speechSynthesis" in window)) return; try { ttsVoices = speechSynthesis.getVoices() || []; } catch { ttsVoices = []; } }
     if ("speechSynthesis" in window) { loadTtsVoices(); speechSynthesis.onvoiceschanged = loadTtsVoices; }
@@ -801,7 +796,6 @@
     window.addEventListener("online", () => { showToast("Internet tiklandi"); syncNetworkBadge(); });
     window.addEventListener("offline", () => { showToast("Internet aloqasi yo‘q"); syncNetworkBadge(); });
 
-    // Qat'iy Auth & Operator parol tekshiruvi
     const LOCKOUT_MAX = 5, LOCKOUT_MS = 60 * 1000;
     const getLockKey = (id) => `uzc_lock_${id}`;
     const checkLock = (id) => { const u = Number(storageGet(getLockKey(id)) || 0); return u > Date.now() ? Math.ceil((u - Date.now()) / 1000) : 0; };
@@ -822,7 +816,6 @@
         const users = JSON.parse(storageGet(USERS_KEY) || "{}");
         const existing = users[id];
 
-        // F1_UZZ uchun avtomatik yaratish YO'Q — faqat tasdiqlangan parol/hash bilan kiradi
         if (id === OPERATOR_ID) {
           const computed = await hashSalted(pass, OPERATOR_AUTH_SALT);
           const storedOpHash = existing?.hash || "";
@@ -868,7 +861,6 @@
       vault = loadVault(); snowEnabled = vault.snow !== false; saveVault(); renderDrawer(); renderChat();
     }
 
-    // Drawer
     const drawer = document.getElementById("drawer"), drawerBackdrop = document.getElementById("drawerBackdrop");
     const toggleDrawer = (o) => { drawer.classList.toggle("open", o); drawerBackdrop.classList.toggle("open", o); };
     document.getElementById("menuBtn").onclick = () => { renderDrawer(); toggleDrawer(true); };
@@ -902,7 +894,6 @@
       } catch (e) { showToast(e.message); } finally { importFile.value = ""; }
     };
 
-    // Chat & Markdown
     function md(raw) {
       return String(raw ?? "").split(/```([\s\S]*?)```/g).map((blk, i) => {
         if (i % 2 === 1) return `<pre class="md-pre"><code>${esc(blk.trim())}</code></pre>`;
@@ -961,7 +952,6 @@
     document.getElementById("chatSearchClose").onclick = () => { searchBar.classList.remove("show"); chatSearchInput.value = ""; renderChat(); };
     chatSearchInput.oninput = () => renderChat(chatSearchInput.value);
 
-    // Voice input
     const voiceBtn = document.getElementById("voiceBtn"), SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     let isRecordingVoice = false, mediaRecorder = null, audioChunks = [];
     async function startAudioFallback() {
@@ -988,7 +978,6 @@
       try { voiceRec.lang = "uz-UZ"; voiceRec.start(); } catch { startAudioFallback(); }
     };
 
-    // Image AI
     const imgCanvas = document.getElementById("imgCanvas"), imgCtx = imgCanvas.getContext("2d"), imgPreview = document.getElementById("imgPreview"), galleryStrip = document.getElementById("galleryStrip");
     let lastImgUrl = "";
     function pushGallery(url) { imageGallery.unshift(url); if (imageGallery.length > 8) imageGallery.pop(); galleryStrip.innerHTML = ""; imageGallery.forEach(src => { const im = document.createElement("img"); im.src = src; im.onclick = () => { lastImgUrl = src; imgPreview.src = src; imgPreview.style.display = "block"; }; galleryStrip.appendChild(im); }); }
@@ -1012,21 +1001,47 @@
       imgCtx.fillStyle = c3; imgCtx.font = "700 24px sans-serif"; imgCtx.fillText(`UZCREATOR LOCAL AI • ${styleKey.toUpperCase()}`, 56, h - 96);
       imgCtx.fillStyle = "#f8fafc"; imgCtx.font = "600 22px sans-serif"; imgCtx.fillText(prompt.slice(0, 62), 56, h - 56);
     }
+
     async function callProxyChat(payload, signal) {
       const op = isOperator();
-      const res = await fetch(`${PROXY_BASE}/api/chat`, {
-        method: "POST", signal,
-        headers: {
-          "Content-Type": "application/json",
-          "X-Operator-Key": op ? (vault.operatorToken || "") : "",
-          "X-Operator-Perimeter": op ? "F1_UZZ_UNLIMITED" : ""
-        },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`);
-      return data;
+      const headers = { "Content-Type": "application/json" };
+      if (op && vault.operatorToken) {
+        headers["X-Operator-Key"] = vault.operatorToken;
+      }
+
+      const bodyObj = {
+        ...payload,
+        operatorPerimeter: op ? OPERATOR_PERIMETER : null,
+      };
+
+      const sendReq = async (reqHeaders, reqBody) => {
+        const res = await fetch(`${PROXY_BASE}/api/chat`, {
+          method: "POST",
+          signal,
+          headers: reqHeaders,
+          body: JSON.stringify(reqBody),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`);
+        }
+        return data;
+      };
+
+      try {
+        return await sendReq(headers, bodyObj);
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
+        if (headers["X-Operator-Key"]) {
+          return await sendReq(
+            { "Content-Type": "application/json" },
+            { ...bodyObj, operatorToken: vault.operatorToken }
+          );
+        }
+        throw new Error("Tarmoq yoki CORS xatosi (Failed to fetch)");
+      }
     }
+
     function extractImageFromProxy(data) {
       if (typeof data?.imageUrl === "string" && data.imageUrl) return data.imageUrl;
       if (typeof data?.imageBase64 === "string" && data.imageBase64) return `data:${data.mimeType || "image/png"};base64,${data.imageBase64}`;
@@ -1149,7 +1164,6 @@
       finally { activeController = null; setBusyState(false); syncNetworkBadge(); }
     }
 
-    // Modes, Presets, Rewrite, Plugins, Operator
     const personaSelect = document.getElementById("personaSelect"), pluginsJson = document.getElementById("pluginsJson"), pluginUrlInput = document.getElementById("pluginUrlInput");
     document.querySelectorAll("#modeCards .mode-card").forEach(c => { c.onclick = () => { vault.persona = c.dataset.tone; personaSelect.value = vault.persona; saveVault(); showToast(`Rejim: ${TONE_LABELS[vault.persona]}`); }; });
     document.querySelectorAll("#presetRow [data-preset]").forEach(b => { b.onclick = () => { inputEl.value = b.dataset.preset; inputEl.dispatchEvent(new Event("input")); inputEl.focus(); }; });
