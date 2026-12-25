@@ -1,10 +1,4 @@
-// api/tts.js (Vercel Node.js Serverless Function)
-const VOICE_MAP = {
-  child: process.env.TTS_VOICE_CHILD || process.env.TTS_VOICE_FEMALE || "",
-  male: process.env.TTS_VOICE_MALE || "",
-  female: process.env.TTS_VOICE_FEMALE || "",
-};
-
+// api/tts.js (Vercel Serverless Function)
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -21,42 +15,37 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Text is required" });
   }
 
-  const apiKey = process.env.TTS_API_KEY;
-  const voiceId = VOICE_MAP[voice] || VOICE_MAP.female;
-
-  // API kalit hali sozlanmagan bo‘lsa, aniq xato qaytaradi (index.html toast chiqaradi)
-  if (!apiKey || !voiceId) {
+  // Ixtiyoriy: tashqi TTS webhook / endpoint bo'lsa shunga ulanadi
+  const ttsEndpoint = process.env.TTS_PROXY_URL;
+  if (!ttsEndpoint) {
     return res.status(501).json({
-      error: "TTS provider not configured on server (set TTS_API_KEY and TTS_VOICE_*)",
+      fallback: "client_tts",
+      voice,
+      error: "Server TTS_PROXY_URL configured emas; client TTS ishlatiladi",
     });
   }
 
   try {
-    const upstream = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          text: cleanText,
-          model_id: process.env.TTS_MODEL_ID || "eleven_multilingual_v2",
-        }),
-      }
-    );
+    const upstream = await fetch(ttsEndpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(process.env.TTS_PROXY_KEY
+          ? { Authorization: `Bearer ${process.env.TTS_PROXY_KEY}` }
+          : {}),
+      },
+      body: JSON.stringify({ text: cleanText, voice }),
+    });
 
     if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => "TTS upstream error");
-      return res.status(upstream.status).json({ error: errText });
+      return res.status(upstream.status).json({ error: "Upstream TTS failed" });
     }
 
-    const arrayBuf = await upstream.arrayBuffer();
-    res.setHeader("Content-Type", "audio/mpeg");
-    res.setHeader("Cache-Control", "no-store");
-    return res.status(200).send(Buffer.from(arrayBuf));
+    const contentType = upstream.headers.get("content-type") || "audio/mpeg";
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader("Content-Type", contentType);
+    return res.status(200).send(buf);
   } catch (err) {
-    return res.status(502).json({ error: err?.message || "TTS proxy failed" });
+    return res.status(502).json({ error: err?.message || "TTS proxy error" });
   }
 }
