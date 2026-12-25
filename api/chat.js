@@ -24,7 +24,7 @@ function setCors(res) {
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, X-Operator-Token, X-Requested-With"
+    "Content-Type, Authorization, X-Operator-Token, X-Operator-Key, X-Requested-With"
   );
   res.setHeader("Access-Control-Max-Age", "86400");
 }
@@ -33,6 +33,18 @@ function normalizeLimit(raw) {
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return 100000;
   return Math.min(Math.floor(n), 100000);
+}
+
+function parseBody(rawBody) {
+  if (!rawBody) return {};
+  if (typeof rawBody === "string") {
+    try {
+      return JSON.parse(rawBody);
+    } catch {
+      return {};
+    }
+  }
+  return rawBody;
 }
 
 export default async function handler(req, res) {
@@ -46,13 +58,14 @@ export default async function handler(req, res) {
   const startedAt = Date.now();
 
   try {
+    const body = parseBody(req.body);
     const {
       message,
       history = [],
       mode = "mentor",
       model: requestedModel,
       dailyLimit
-    } = req.body || {};
+    } = body;
 
     if (!message || typeof message !== "string" || !message.trim()) {
       return res.status(400).json({ ok: false, requestId, error: "Bo'sh savol yuborildi" });
@@ -69,9 +82,9 @@ export default async function handler(req, res) {
     ].join("\n");
 
     const contents = [
-      ...history.slice(-8).map((item) => ({
-        role: item.role === "assistant" ? "model" : "user",
-        parts: [{ text: String(item.content || "") }]
+      ...(Array.isArray(history) ? history.slice(-8) : []).map((item) => ({
+        role: item?.role === "assistant" ? "model" : "user",
+        parts: [{ text: String(item?.content || "") }]
       })),
       { role: "user", parts: [{ text: message.trim() }] }
     ];
