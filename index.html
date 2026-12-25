@@ -1082,36 +1082,14 @@
       return p ? `data:${p.inlineData.mimeType || "image/png"};base64,${p.inlineData.data}` : "";
     }
     async function generateProxyImage(prompt, aspectRatio, styleKey, signal) {
-      const apiKey = effectiveApiKey();
-      if (!apiKey) {
-        const res = await fetch(`${PROXY_BASE}/api/image`, {
-          method: "POST", signal,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, aspectRatio })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.imageDataUrl) throw new Error(data?.error || `Proxy HTTP ${res.status}`);
-        return { url: data.imageDataUrl, source: `Proxy (${data.imageModel})` };
-      }
-
-      const chain = [vault.gemImgModel, ...(vault.extraImageModels || []), ...GEMINI_IMG_CHAIN].filter((v, i, a) => v && a.indexOf(v) === i);
-      let lastErr = "Gemini rasm qaytarmadi";
-      for (const model of chain) {
-        try {
-          const data = await callGeminiDirect(
-            `models/${model}:generateContent`,
-            {
-              contents: [{ role: "user", parts: [{ text: `${prompt} (aspect ratio ${aspectRatio})` }] }],
-              generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
-            },
-            apiKey,
-            signal
-          );
-          const url = extractImageFromProxy(data);
-          if (url) return { url, source: `Gemini (${model})` };
-        } catch (e) { if (e.name === "AbortError") throw e; lastErr = `${model}: ${e.message}`; }
-      }
-      throw new Error(lastErr);
+      const res = await fetch("https://fancy-frog-5470.muhammadjonturabayev0.workers.dev/", {
+        method: "POST", signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.imageDataUrl) throw new Error(data?.error || `Rasm serveri: HTTP ${res.status}`);
+      return { url: data.imageDataUrl, source: "Cloudflare FLUX" };
     }
     async function createImage(prompt, mode = null, sizeVal = null) {
       const engine = mode || document.getElementById("imgEngine").value, sizeStr = sizeVal || document.getElementById("imgSize").value, [w, h] = sizeStr.split("x").map(Number);
