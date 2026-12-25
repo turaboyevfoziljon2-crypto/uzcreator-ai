@@ -1,19 +1,4 @@
 // api/chat.js (Vercel Node.js Serverless Function)
-function parseDataUrl(imageData, fallbackMime) {
-  if (!imageData || typeof imageData !== "string") return null;
-
-  const match = imageData.match(/^data:([^;]+);base64,(.+)$/);
-  if (match) {
-    return { mimeType: match[1], data: match[2] };
-  }
-
-  // Fallback if raw base64 was sent
-  return {
-    mimeType: fallbackMime || "image/jpeg",
-    data: imageData.trim(),
-  };
-}
-
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -26,93 +11,138 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY is not configured" });
+    return res.status(500).json({ error: "GEMINI_API_KEY is missing on server" });
   }
 
-  const {
-    model = "gemini-2.5-flash-lite",
-    system = "",
-    temperature = 0.5,
-    top_p = 0.9,
-    max_tokens = 512,
-    imageData = "",
-    imageMime = "",
-    messages = [],
-  } = req.body || {};
+  const body = req.body || {};
+  const mode = body.mode || "chat";
 
-  const parsedImage = parseDataUrl(imageData, imageMime);
+  // 1) Rasm yaratish rejimi
+  if (mode === "image") {
+    const rawPrompt = String(body.prompt || body.message || "").trim();
+    if (!rawPrompt) {
+      return res.status(400).json({ error: "Prompt is required for image mode" });
+    }
 
-  // Convert client messages to Gemini contents format
-  const contents = (Array.isArray(messages) ? messages : []).map((m) => ({
-    role: m.role === "user" ? "user" : "model",
-    parts: m.text ? [{ text: String(m.text) }] : [],
-  }));
+    const style = String(body.style || "").trim();
+    const aspectRatio = body.aspectRatio || "1:1";
+    const finalPrompt = style
+      ? `${style} style: ${rawPrompt}. High detail, clean composition.`
+      : rawPrompt;
 
-  if (parsedImage?.data) {
-    const imagePart = {
-      inlineData: {
-        mimeType: parsedImage.mimeType,
-        data: parsedImage.data,
-      },
-    };
+    try {
+      const imgModel = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imgModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    // Attach to the last user message, or create one if missing
-    let attached = false;
-    for (let i = contents.length - 1; i >= 0; i--) {
-      if (contents[i].role === "user") {
-        contents[i].parts.unshift(imagePart);
-        attached = true;
-        break;
+      const upstream = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: finalPrompt }] }],
+          generationConfig: {
+            responseModalities: ["IMAGE", "TEXT"],
+            imageConfig: { aspectRatio },
+          },
+        }),
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return res.status(upstream.status).json({
+          error: data?.error?.message || "Image generation failed",
+        });
       }
+
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const imgPart = parts.find((p) => p?.inlineData?.data);
+
+      if (!imgPart) {
+        return res.status(502).json({
+          error: "Model did not return an image",
+          text: parts.map((p) => p?.text).filter(Boolean).join("\n"),
+        });
+      }
+
+      const mimeType = imgPart.inlineData.mimeType || "image/png";
+      const base64 = imgPart.inlineData.data;
+
+      return res.status(200).json({
+        imageBase64: base64,
+        mimeType,
+        imageUrl: `data:${mimeType};base64,${base64}`,
+      });
+    } catch (err) {
+      return res.status(502).json({ error: err?.message || "Image proxy error" });
     }
-    if (!attached) {
-      contents.push({ role: "user", parts: [imagePart] });
+  }
+
+  // 2) Chat + rasm tahlili rejimi
+  const promptText = String(body.message || body.prompt || "").trim();
+  const imageData = body.imageData || "";
+  const imageMime = body.imageMime || "image/jpeg";
+  const systemPrompt = String(body.system || "").trim();
+
+  if (!promptText && !imageData) {
+    return res.status(400).json({ error: "Message or imageData is required" });
+  }
+
+  const parts = [];
+  if (imageData) {
+    const cleanBase64 = String(imageData).replace(/^data:[^;]+;base64,/, "");
+    parts.push({
+      inlineData: {
+        mimeType: imageMime,
+        data: cleanBase64,
+      },
+    });
+  }
+  if (promptText) {
+    parts.push({ text: promptText });
+  }
+
+  const contents = [];
+  if (Array.isArray(body.history) && body.history.length) {
+    for (const item of body.history) {
+      if (!item?.content) continue;
+      contents.push({
+        role: item.role === "assistant" ? "model" : "user",
+        parts: [{ text: String(item.content) }],
+      });
     }
   }
-
-  if (!contents.length) {
-    return res.status(400).json({ error: "No messages or image provided" });
-  }
-
-  const geminiBody = {
-    contents,
-    generationConfig: {
-      temperature: Number(temperature) || 0.5,
-      topP: Number(top_p) || 0.9,
-      maxOutputTokens: Number(max_tokens) || 512,
-    },
-  };
-
-  if (system) {
-    geminiBody.systemInstruction = {
-      parts: [{ text: String(system) }],
-    };
-  }
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  contents.push({ role: "user", parts });
 
   try {
+    const chatModel = body.model || process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chatModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const payload = { contents };
+    if (systemPrompt) {
+      payload.systemInstruction = { parts: [{ text: systemPrompt }] };
+    }
+
     const upstream = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(geminiBody),
+      body: JSON.stringify(payload),
     });
 
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       return res.status(upstream.status).json({
-        error: data?.error?.message || "Gemini upstream error",
+        error: data?.error?.message || "Gemini chat request failed",
       });
     }
 
-    const text = (data?.candidates || [])
-      .flatMap((c) => (c?.content?.parts || []).map((p) => p.text || ""))
-      .join("");
+    const replyParts = data?.candidates?.[0]?.content?.parts || [];
+    const reply = replyParts.map((p) => p?.text).filter(Boolean).join("\n").trim();
 
-    return res.status(200).json({ text, candidates: data.candidates });
+    return res.status(200).json({
+      reply,
+      text: reply,
+      model: chatModel,
+    });
   } catch (err) {
-    return res.status(502).json({ error: err?.message || "Proxy request failed" });
+    return res.status(502).json({ error: err?.message || "Chat proxy error" });
   }
 }
