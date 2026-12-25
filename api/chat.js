@@ -1,4 +1,4 @@
-// api/chat.js (Vercel Node.js Serverless Function)
+// api/chat.js
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -17,9 +17,11 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const mode = body.mode || "chat";
 
-  // 1) Rasm yaratish rejimi
+  // 1) Rasm generatsiyasi
   if (mode === "image") {
-    const rawPrompt = String(body.prompt || body.message || "").trim();
+    const rawPrompt = String(
+      body.prompt || body.message || body.messages?.[0]?.text || ""
+    ).trim();
     if (!rawPrompt) {
       return res.status(400).json({ error: "Prompt is required for image mode" });
     }
@@ -31,7 +33,8 @@ export default async function handler(req, res) {
       : rawPrompt;
 
     try {
-      const imgModel = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+      const imgModel =
+        body.model || process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imgModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const upstream = await fetch(url, {
@@ -55,7 +58,6 @@ export default async function handler(req, res) {
 
       const parts = data?.candidates?.[0]?.content?.parts || [];
       const imgPart = parts.find((p) => p?.inlineData?.data);
-
       if (!imgPart) {
         return res.status(502).json({
           error: "Model did not return an image",
@@ -65,7 +67,6 @@ export default async function handler(req, res) {
 
       const mimeType = imgPart.inlineData.mimeType || "image/png";
       const base64 = imgPart.inlineData.data;
-
       return res.status(200).json({
         imageBase64: base64,
         mimeType,
@@ -76,8 +77,11 @@ export default async function handler(req, res) {
     }
   }
 
-  // 2) Chat + rasm tahlili rejimi
-  const promptText = String(body.message || body.prompt || "").trim();
+  // 2) Chat + rasm tahlili
+  const lastMsgText = Array.isArray(body.messages)
+    ? String(body.messages[body.messages.length - 1]?.text || "").trim()
+    : "";
+  const promptText = String(body.message || body.prompt || lastMsgText || "").trim();
   const imageData = body.imageData || "";
   const imageMime = body.imageMime || "image/jpeg";
   const systemPrompt = String(body.system || "").trim();
@@ -89,34 +93,47 @@ export default async function handler(req, res) {
   const parts = [];
   if (imageData) {
     const cleanBase64 = String(imageData).replace(/^data:[^;]+;base64,/, "");
-    parts.push({
-      inlineData: {
-        mimeType: imageMime,
-        data: cleanBase64,
-      },
-    });
+    parts.push({ inlineData: { mimeType: imageMime, data: cleanBase64 } });
   }
-  if (promptText) {
-    parts.push({ text: promptText });
-  }
+  if (promptText) parts.push({ text: promptText });
 
   const contents = [];
-  if (Array.isArray(body.history) && body.history.length) {
-    for (const item of body.history) {
-      if (!item?.content) continue;
-      contents.push({
-        role: item.role === "assistant" ? "model" : "user",
-        parts: [{ text: String(item.content) }],
-      });
-    }
+  const rawHistory = Array.isArray(body.history)
+    ? body.history
+    : Array.isArray(body.messages)
+      ? body.messages.slice(0, -1).map((m) => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: m.text,
+        }))
+      : [];
+
+  for (const item of rawHistory) {
+    if (!item?.content) continue;
+    contents.push({
+      role: item.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(item.content) }],
+    });
   }
   contents.push({ role: "user", parts });
 
   try {
-    const chatModel = body.model || process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash";
+    const requestedModel = String(body.model || "").trim();
+    const chatModel =
+      !requestedModel || /gemini-2\.5-flash$/i.test(requestedModel)
+        ? process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash-lite"
+        : requestedModel;
+
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chatModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const payload = { contents };
+    const payload = {
+      contents,
+      generationConfig: {
+        temperature: typeof body.temperature === "number" ? body.temperature : 0.5,
+        topP: typeof body.top_p === "number" ? body.top_p : 0.9,
+        maxOutputTokens:
+          typeof body.max_tokens === "number" ? body.max_tokens : 512,
+      },
+    };
     if (systemPrompt) {
       payload.systemInstruction = { parts: [{ text: systemPrompt }] };
     }
