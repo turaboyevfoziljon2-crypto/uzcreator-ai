@@ -8,44 +8,47 @@
   <title>UzCreator AI — Glass Studio</title>
   <style>
     :root {
-      --bg: #050d16; --bg-2: #0b1f30; --glass: rgba(14, 34, 52, 0.58); --glass-2: rgba(22, 52, 78, 0.78);
-      --border: rgba(186, 230, 253, 0.22); --text: #f0f9ff; --muted: #9ec0d4; --accent: #0ea5e9;
-      --gold: #f59e0b; --err: #ef4444; --radius: 18px; --banner-lift: 56px;
+      --bg: #050d16; --bg-2: #0c2235;
+      --glass: rgba(14, 34, 52, 0.34); --glass-2: rgba(20, 48, 72, 0.48);
+      --border: rgba(224, 242, 254, 0.28); --text: #f0f9ff; --muted: #b6d4e6;
+      --accent: #0ea5e9; --gold: #f59e0b; --err: #ef4444; --radius: 18px; --banner-lift: 56px;
     }
-    body[data-theme="aurora"] { --bg:#071022; --bg-2:#13264a; --glass:rgba(20,38,74,0.58); --glass-2:rgba(33,60,112,0.78); --accent:#38bdf8; --gold:#fbbf24; }
-    body[data-theme="cyber"]  { --bg:#041316; --bg-2:#0a2c31; --glass:rgba(10,44,49,0.58); --glass-2:rgba(16,66,74,0.78); --accent:#2dd4bf; --gold:#f59e0b; }
-    body[data-theme="obsidian"]{ --bg:#07090f; --bg-2:#131826; --glass:rgba(22,27,42,0.64); --glass-2:rgba(34,42,64,0.82); --accent:#818cf8; --gold:#f59e0b; }
+    body[data-theme="aurora"] { --bg:#071022; --bg-2:#14284f; --glass:rgba(24,46,88,0.34); --glass-2:rgba(36,68,126,0.48); --accent:#38bdf8; --gold:#fbbf24; }
+    body[data-theme="cyber"]  { --bg:#041316; --bg-2:#0b3137; --glass:rgba(12,52,58,0.34); --glass-2:rgba(18,74,84,0.48); --accent:#2dd4bf; --gold:#f59e0b; }
+    body[data-theme="obsidian"]{ --bg:#07090f; --bg-2:#151b2b; --glass:rgba(24,30,48,0.38); --glass-2:rgba(36,45,70,0.52); --accent:#818cf8; --gold:#f59e0b; }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; height: 100dvh; color: var(--text);
       font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background:
-        radial-gradient(circle at 12% 10%, rgba(14,165,233,0.24), transparent 42%),
-        radial-gradient(circle at 88% 18%, rgba(245,158,11,0.16), transparent 40%),
+        radial-gradient(circle at 12% 10%, rgba(14,165,233,0.30), transparent 45%),
+        radial-gradient(circle at 88% 18%, rgba(245,158,11,0.20), transparent 42%),
         linear-gradient(160deg, var(--bg), var(--bg-2));
       overscroll-behavior-y: contain;
     }
-    .glass-surface { backdrop-filter: blur(16px) saturate(135%); -webkit-backdrop-filter: blur(16px) saturate(135%); }
-
-    #snowCanvas {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 2; opacity: 0.72;
+    .glass-surface {
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 8px 28px rgba(0,0,0,0.22);
     }
+
+    #snowCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; opacity: 0.72; }
 
     .toast {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-140%);
       z-index: 200; background: var(--glass-2); color: var(--text); border: 1px solid var(--gold);
       padding: 9px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
       transition: transform 0.14s ease; max-width: 90vw; text-align: center;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
 
-    .auth-screen { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 18px; background: rgba(5,12,20,0.92); }
+    .auth-screen { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 18px; background: rgba(5,12,20,0.68); backdrop-filter: blur(16px); }
     .auth-screen.hidden { display: none !important; }
     .auth-card { width: 100%; max-width: 410px; border-radius: 22px; padding: 22px; background: var(--glass-2); border: 1px solid var(--border); }
 
-    .drawer-backdrop { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.52); display: none; }
+    .drawer-backdrop { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.38); display: none; }
     .drawer-backdrop.open { display: block; }
     .drawer {
       position: fixed; top: 0; left: 0; bottom: 0; width: min(84vw, 320px); z-index: 100;
@@ -68,8 +71,8 @@
     .menu-btn { width: 36px; height: 36px; border-radius: 11px; border: 1px solid var(--border); background: var(--glass-2); color: var(--text); font-size: 17px; cursor: pointer; flex-shrink: 0; }
     .logo-u {
       width: 32px; height: 32px; border-radius: 10px; position: relative; flex-shrink: 0;
-      background: linear-gradient(145deg, rgba(14,165,233,0.38), rgba(7,19,29,0.72));
-      border: 1px solid rgba(245,158,11,0.55); display: grid; place-items: center;
+      background: linear-gradient(145deg, rgba(14,165,233,0.42), rgba(7,19,29,0.45));
+      border: 1px solid rgba(245,158,11,0.6); display: grid; place-items: center;
     }
     .logo-u span { font-weight: 800; font-size: 16px; }
     .logo-u::after { content: "✦"; position: absolute; top: 1px; right: 2px; font-size: 8px; color: var(--gold); }
@@ -82,19 +85,19 @@
     .actions { display: flex; gap: 4px; flex-shrink: 0; align-items: center; }
     .btn { background: var(--glass-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .btn.primary { background: linear-gradient(135deg, var(--gold), #d97706); color: #07131d; border: none; font-weight: 800; }
-    .btn.danger { background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.5); color: #fecaca; }
-    .btn.active-rec { background: rgba(239,68,68,0.35); border-color: #f87171; color: #fff; }
+    .btn.danger { background: rgba(239,68,68,0.24); border-color: rgba(239,68,68,0.55); color: #fecaca; }
+    .btn.active-rec { background: rgba(239,68,68,0.38); border-color: #f87171; color: #fff; }
 
-    .tabs { display: flex; gap: 6px; padding: 7px 12px; overflow-x: auto; flex-shrink: 0; background: rgba(10, 26, 40, 0.55); border-bottom: 1px solid var(--border); }
+    .tabs { display: flex; gap: 6px; padding: 7px 12px; overflow-x: auto; flex-shrink: 0; background: rgba(10, 26, 40, 0.34); border-bottom: 1px solid var(--border); }
     .tab { border: 1px solid var(--border); background: var(--glass); color: var(--muted); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; flex-shrink: 0; }
-    .tab.active { background: linear-gradient(135deg, var(--accent), #0284c7); color: #fff; border-color: transparent; }
+    .tab.active { background: linear-gradient(135deg, rgba(14,165,233,0.88), rgba(2,132,199,0.88)); color: #fff; border-color: rgba(186,230,253,0.45); }
 
     .panel { display: none; margin: 8px 12px 0; padding: 12px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--border); flex-shrink: 0; max-height: 52dvh; overflow-y: auto; }
     .panel.show { display: block; }
     .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .mode-card { text-align: left; padding: 11px 12px; border-radius: 14px; background: var(--glass-2); border: 1px solid var(--border); color: var(--text); cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
     .mode-card:active { transform: scale(0.98); }
-    .mode-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245,158,11,0.45); background: rgba(245,158,11,0.14); }
+    .mode-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245,158,11,0.45); background: rgba(245,158,11,0.16); }
     .mode-card strong { display: block; font-size: 13px; margin-bottom: 3px; }
     .mode-card span { display: block; font-size: 11px; color: var(--muted); line-height: 1.35; }
 
@@ -105,7 +108,7 @@
     .chip { background: var(--glass-2); border: 1px solid var(--border); color: var(--text); padding: 5px 9px; border-radius: 10px; font-size: 11px; cursor: pointer; }
     .chip.active { border-color: var(--gold); color: var(--gold); }
 
-    canvas#imgCanvas, img#imgPreview, .chat-img { width: 100%; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: rgba(4,12,19,0.7); display: block; max-height: 240px; object-fit: contain; }
+    canvas#imgCanvas, img#imgPreview, .chat-img { width: 100%; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: rgba(4,12,19,0.42); display: block; max-height: 240px; object-fit: contain; }
     .gallery-strip { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding-bottom: 2px; }
     .gallery-strip img { width: 58px; height: 58px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); cursor: pointer; flex-shrink: 0; }
 
@@ -114,20 +117,20 @@
     .search-bar input { flex: 1; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--border); background: var(--glass); color: var(--text); font-size: 12.5px; outline: none; }
 
     .chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 92%; padding: 11px 13px; border-radius: var(--radius); line-height: 1.55; font-size: 13.5px; word-break: break-word; animation: msgPop .18s ease-out; }
+    .msg { max-width: 92%; padding: 11px 13px; border-radius: var(--radius); line-height: 1.55; font-size: 13.5px; word-break: break-word; animation: msgPop .18s ease-out; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
     @keyframes msgPop { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(2,132,199,0.88), rgba(14,116,144,0.88)); color: #fff; white-space: pre-wrap; border: 1px solid rgba(186,230,253,0.3); }
+    .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(2,132,199,0.58), rgba(14,116,144,0.58)); color: #fff; white-space: pre-wrap; border: 1px solid rgba(186,230,253,0.38); }
     .msg.ai { align-self: flex-start; background: var(--glass); border: 1px solid var(--border); }
     .msg.pinned { border-color: var(--gold); }
-    .msg.err { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.62); }
+    .msg.err { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.44); }
     .meta { font-size: 10px; color: var(--muted); margin-bottom: 5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
     .md-p { margin: 0 0 7px; } .md-p:last-child { margin-bottom: 0; }
     .md-ul { margin: 4px 0 7px 18px; padding: 0; list-style: disc; }
-    .md-pre { background: rgba(3, 10, 18, 0.78); border: 1px solid var(--border); border-radius: 12px; padding: 10px; overflow-x: auto; font-size: 12px; margin: 7px 0; }
+    .md-pre { background: rgba(3, 10, 18, 0.52); border: 1px solid var(--border); border-radius: 12px; padding: 10px; overflow-x: auto; font-size: 12px; margin: 7px 0; }
     .msg-foot { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
-    .mini { font-size: 10.5px; color: var(--muted); background: rgba(255,255,255,0.08); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; cursor: pointer; }
+    .mini { font-size: 10.5px; color: var(--muted); background: rgba(255,255,255,0.09); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; cursor: pointer; }
 
-    .scroll-down-btn { position: fixed; right: 16px; bottom: calc(175px + var(--banner-lift)); z-index: 40; display: none; border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; background: var(--glass-2); color: var(--text); border: 1px solid var(--gold); cursor: pointer; }
+    .scroll-down-btn { position: fixed; right: 16px; bottom: calc(175px + var(--banner-lift)); z-index: 40; display: none; border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; background: var(--glass-2); color: var(--text); border: 1px solid var(--gold); cursor: pointer; backdrop-filter: blur(14px); }
     .scroll-down-btn.show { display: inline-flex; }
 
     .wave-loader { display: flex; flex-direction: column; gap: 6px; min-width: 170px; padding: 2px 0; }
@@ -150,7 +153,7 @@
     .composer-row { display: flex; gap: 6px; align-items: flex-end; }
     textarea { flex: 1; min-height: 40px; max-height: 110px; resize: none; border-radius: 13px; border: 1px solid var(--border); background: var(--glass-2); color: var(--text); padding: 9px 11px; font-size: 14px; font-family: inherit; outline: none; }
 
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; place-items: center; padding: 16px; z-index: 110; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.48); backdrop-filter: blur(10px); display: none; place-items: center; padding: 16px; z-index: 110; }
     .modal-backdrop.open { display: grid; }
     .modal { width: 100%; max-width: 490px; max-height: 88dvh; overflow-y: auto; background: var(--glass-2); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
     .field { margin-bottom: 10px; }
@@ -159,7 +162,7 @@
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .plugin-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; background: var(--glass-2); border: 1px solid var(--border); margin-top: 6px; font-size: 12px; }
-    .op-box { margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid rgba(16,185,129,0.48); background: rgba(16,185,129,0.1); }
+    .op-box { margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid rgba(16,185,129,0.48); background: rgba(16,185,129,0.12); }
   </style>
 </head>
 <body data-theme="studio">
@@ -168,7 +171,7 @@
 
   <section class="auth-screen" id="authScreen">
     <div class="auth-card glass-surface">
-      <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI (Demo) Kirish</h2>
+      <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI Kirish</h2>
       <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">F1_UZZ akkaunti Operator sifatida taniladi. API kalit Vercel proxy’da saqlanadi; Local AI Studio offline/proxy xatosida ham rasm chiza oladi.</p>
       <div class="field"><label>Ismingiz</label><input id="authName" placeholder="F1_UZZ yoki ismingiz" autocomplete="username" /></div>
       <div class="field"><label>Parol (kamida 4 belgi)</label><input id="authPass" type="password" placeholder="Parolingizni kiriting" autocomplete="current-password" /></div>
@@ -211,7 +214,7 @@
         <button class="menu-btn" id="menuBtn" type="button" aria-label="Tarix">☰</button>
         <div class="logo-u"><span>U</span></div>
         <div class="brand-info">
-          <div class="brand-title" id="userTitle">UzCreator AI (Demo)</div>
+          <div class="brand-title" id="userTitle">UzCreator AI</div>
           <div class="brand-sub">
             <span id="chatTitleShort">Yangi chat</span>
             <span class="pill" id="providerBadge">PROXY</span>
@@ -414,7 +417,7 @@
       <div class="field"><label>Ixtiyoriy lokal API Key (fallback)</label><input id="apiKeyInput" type="password" placeholder="AIza... yoki sk-ant-..." /></div>
       <div class="grid2">
         <div class="field"><label>Provayder</label><select id="providerSelect"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="auto">Auto (Key bo‘yicha)</option></select></div>
-        <div class="field"><label>Model (ixtiyoriy)</label><input id="modelInput" placeholder="gemini-2.5-flash" /></div>
+        <div class="field"><label>Model (ixtiyoriy)</label><input id="modelInput" placeholder="gemini-3.5-flash-lite" /></div>
       </div>
       <div class="grid2">
         <div class="field"><label>Kunlik Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
@@ -436,7 +439,7 @@
 
     const PROXY_BASE = "https://uzcreator-ai.vercel.app";
     const TOKEN_CAP = 100000;
-    const GEMINI_TEXT_CHAIN = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    const GEMINI_TEXT_CHAIN = ["gemini-3.5-flash-lite"];
     const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image"];
     const CLAUDE_TEXT_CHAIN = ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"];
     const REQUEST_TIMEOUT_MS = 14000;
@@ -445,10 +448,10 @@
     const today = () => new Date().toISOString().slice(0, 10);
 
     const TONE_LABELS = { uzcreator: "Standart", playful: "Quvnoq", balanced: "O‘rtacha", roast_caps: "Hazil + KRICH", angry_raw: "Jahldor", coder: "Senior Coder", creative: "Creative Director", concise: "Ultra Qisqa" };
-    const VOICE_CFG = {
-      child:  { label: "Yosh bola", pitch: 1.48, rate: 1.12, volume: 1.0, hints: ["child", "kid", "junior", "girl", "boy"] },
-      male:   { label: "Erkak",     pitch: 0.78, rate: 0.98, volume: 1.0, hints: ["male", "man", "david", "daniel", "george", "alex"] },
-      female: { label: "Ayol",      pitch: 1.22, rate: 1.03, volume: 1.0, hints: ["female", "woman", "samantha", "victoria", "zira"] }
+    const TTS_PROFILES = {
+      child:  { label: "Yosh bola", pitch: 1.55, rate: 1.12, volume: 1.0, hints: ["child", "kid", "junior", "girl", "boy", "ana", "mila"] },
+      male:   { label: "Erkak",     pitch: 0.72, rate: 0.96, volume: 1.0, hints: ["male", "man", "david", "daniel", "george", "alex", "dmitry"] },
+      female: { label: "Ayol",      pitch: 1.24, rate: 1.03, volume: 1.0, hints: ["female", "woman", "samantha", "victoria", "zira", "svetlana"] }
     };
 
     const STYLE_MAP = {
@@ -564,10 +567,16 @@
       catch { return Math.random().toString(16).slice(2, 10); }
     }
 
+    function normalizeModelName(m) {
+      const s = String(m || "").trim();
+      if (!s || /^gemini-2\.5-flash(-lite)?$/i.test(s) || /^gemini-2\.0/i.test(s)) return "gemini-3.5-flash-lite";
+      return s;
+    }
+
     function createDefaultVault() {
       const id = "chat_" + Date.now();
       return {
-        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "gemini-2.5-flash",
+        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "gemini-3.5-flash-lite",
         gemImgModel: "gemini-2.5-flash-image", pluginUrl: "", tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
         persona: "uzcreator", ctxCount: 2, temperature: 0.5, topP: 0.9, maxOutputTokens: 512,
         voiceProfile: "female", autoSpeak: false, snow: true,
@@ -582,7 +591,7 @@
         const raw = { ...def, ...JSON.parse(storageGet(vaultKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
-        if (/gemini-2\.0|gemini-3\.5-flash-lite/i.test(raw.model || "")) raw.model = "gemini-2.5-flash";
+        raw.model = normalizeModelName(raw.model);
         if (/imagen-3\.0/i.test(raw.gemImgModel || "")) raw.gemImgModel = "gemini-2.5-flash-image";
         if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = def.plugins;
         if (!Array.isArray(raw.extraImageModels)) raw.extraImageModels = [];
@@ -617,134 +626,96 @@
       setTimeout(() => URL.revokeObjectURL(url), 1200);
     }
 
-    // Galereyadan rasm biriktirish
+    // Galereyadan rasm biriktirish + siqish
     const imgFileInput = document.getElementById("imgFileInput");
     const attachBar = document.getElementById("attachBar");
     const attachThumb = document.getElementById("attachThumb");
     const attachName = document.getElementById("attachName");
     function clearAttachment() {
-      pendingAttachment = null;
-      imgFileInput.value = "";
-      attachThumb.src = "";
-      attachName.textContent = "";
-      attachBar.classList.remove("show");
+      pendingAttachment = null; imgFileInput.value = ""; attachThumb.src = ""; attachName.textContent = ""; attachBar.classList.remove("show");
     }
     document.getElementById("attachImgBtn").onclick = () => imgFileInput.click();
     document.getElementById("clearAttachBtn").onclick = clearAttachment;
     imgFileInput.onchange = async () => {
-      const file = imgFileInput.files?.[0];
-      if (!file) return;
+      const file = imgFileInput.files?.[0]; if (!file) return;
       try {
-        const readerUrl = await new Promise((res, rej) => {
-          const fr = new FileReader();
-          fr.onload = () => res(fr.result);
-          fr.onerror = rej;
-          fr.readAsDataURL(file);
-        });
+        const readerUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
         const img = new Image();
         await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = readerUrl; });
-        const maxSide = 1024;
-        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        const scale = Math.min(1, 1024 / Math.max(img.width || 1, img.height || 1));
         const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(img.width * scale));
-        c.height = Math.max(1, Math.round(img.height * scale));
+        c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
         const compressed = c.toDataURL("image/jpeg", 0.82);
         pendingAttachment = { dataUrl: compressed, mime: "image/jpeg", name: file.name };
-        attachThumb.src = compressed;
-        attachName.textContent = file.name;
-        attachBar.classList.add("show");
+        attachThumb.src = compressed; attachName.textContent = file.name; attachBar.classList.add("show");
         showToast("Rasm biriktirildi");
-      } catch {
-        showToast("Rasmni o‘qib bo‘lmadi");
-      }
+      } catch { showToast("Rasmni o‘qib bo‘lmadi"); }
     };
 
-    // TTS (AndroidTTS ko'prigi -> speechSynthesis -> /api/tts fallback)
-    let cachedVoices = [], currentAudio = null;
-    if ("speechSynthesis" in window) {
-      const refreshVoices = () => { cachedVoices = speechSynthesis.getVoices() || []; };
-      refreshVoices();
-      speechSynthesis.onvoiceschanged = refreshVoices;
+    // TTS ko'prigi (AndroidTTS > speechSynthesis > /api/tts)
+    let ttsVoices = [], ttsAudio = null, ttsSeq = 0;
+    function loadTtsVoices() { if (!("speechSynthesis" in window)) return; try { ttsVoices = speechSynthesis.getVoices() || []; } catch { ttsVoices = []; } }
+    if ("speechSynthesis" in window) { loadTtsVoices(); speechSynthesis.onvoiceschanged = loadTtsVoices; }
+    function normalizeVoiceKey(voice) {
+      const v = String(voice || vault?.voiceProfile || "female").toLowerCase();
+      if (v === "child" || v === "bola" || v === "yosh bola") return "child";
+      if (v === "male" || v === "erkak") return "male";
+      return "female";
     }
-    function pickVoice(profile) {
-      if (!cachedVoices.length) return null;
-      const hints = VOICE_CFG[profile]?.hints || [];
-      const pool = cachedVoices.filter(v => /^(uz|tr|ru|en)/i.test(v.lang));
-      const list = pool.length ? pool : cachedVoices;
-      return list.find(v => hints.some(h => v.name.toLowerCase().includes(h))) || list[0];
+    function pickBrowserVoice(profileKey) {
+      loadTtsVoices(); if (!ttsVoices.length) return null;
+      const hints = TTS_PROFILES[profileKey]?.hints || [];
+      const pool = ttsVoices.filter((v) => /^(uz|tr|ru|en)/i.test(v.lang || ""));
+      const list = pool.length ? pool : ttsVoices;
+      return list.find((v) => hints.some((h) => (v.name || "").toLowerCase().includes(h))) || list[0];
     }
     function stopSpeech() {
-      if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") {
-        try { window.AndroidTTS.stop(); } catch {}
-      }
-      if ("speechSynthesis" in window) {
-        try { speechSynthesis.cancel(); } catch {}
-      }
-      if (currentAudio) {
-        try { currentAudio.pause(); currentAudio.currentTime = 0; } catch {}
-        currentAudio = null;
-      }
+      ttsSeq++;
+      const bridge = window.AndroidTTS || window.androidTTS || window.TtsBridge;
+      if (bridge && typeof bridge.stop === "function") { try { bridge.stop(); } catch {} }
+      if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch {} }
+      if (ttsAudio) { try { ttsAudio.pause(); ttsAudio.currentTime = 0; } catch {} ttsAudio = null; }
     }
-    async function speakText(text, profile = vault.voiceProfile) {
-      const clean = String(text || "").replace(/```[\s\S]*?```/g, "kod bloki").replace(/[*#_`]/g, "").trim();
+    function speakWithBrowser(text, profileKey, seq) {
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return false;
+      const cfg = TTS_PROFILES[profileKey] || TTS_PROFILES.female;
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = pickBrowserVoice(profileKey);
+      if (voice) { utter.voice = voice; utter.lang = voice.lang; } else { utter.lang = "uz-UZ"; }
+      utter.pitch = cfg.pitch; utter.rate = cfg.rate; utter.volume = cfg.volume;
+      utter.onerror = () => { if (seq === ttsSeq) showToast("Brauzer ovozida xato"); };
+      try { speechSynthesis.resume?.(); speechSynthesis.speak(utter); return true; } catch { return false; }
+    }
+    async function speakText(rawText, voice = vault?.voiceProfile) {
+      const profileKey = normalizeVoiceKey(voice), cfg = TTS_PROFILES[profileKey] || TTS_PROFILES.female;
+      const clean = String(rawText || "").replace(/```[\s\S]*?```/g, " kod bloki ").replace(/[*#_`~]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
       if (!clean) return;
-      const cfg = VOICE_CFG[profile] || VOICE_CFG.female;
-      stopSpeech();
+      stopSpeech(); const seq = ttsSeq;
 
-      if (window.AndroidTTS && typeof window.AndroidTTS.speak === "function") {
-        try {
-          window.AndroidTTS.speak(clean.slice(0, 600), profile);
-          showToast(`O‘qilmoqda: ${cfg.label}`);
-          return;
-        } catch {}
+      const bridge = window.AndroidTTS || window.androidTTS || window.TtsBridge;
+      if (bridge && typeof bridge.speak === "function") {
+        try { bridge.speak.length >= 2 ? bridge.speak(clean, profileKey) : bridge.speak(clean); showToast(`O‘qilmoqda (APK): ${cfg.label}`); return; } catch {}
       }
-
-      if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
-        const voices = speechSynthesis.getVoices() || [];
-        if (voices.length) {
-          const u = new SpeechSynthesisUtterance(clean);
-          const v = pickVoice(profile);
-          if (v) { u.voice = v; u.lang = v.lang; }
-          u.pitch = cfg.pitch; u.rate = cfg.rate; u.volume = cfg.volume;
-          u.onerror = () => showToast("Ovoz chiqarishda xato");
-          speechSynthesis.speak(u);
-          showToast(`O‘qilmoqda: ${cfg.label}`);
-          return;
-        }
-      }
-
+      if (speakWithBrowser(clean, profileKey, seq)) { showToast(`O‘qilmoqda: ${cfg.label}`); return; }
       try {
-        const res = await fetch(`${PROXY_BASE}/api/tts`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: clean.slice(0, 600), voice: profile })
-        });
+        const res = await fetch(`${PROXY_BASE}/api/tts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: clean, voice: profileKey }) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        currentAudio = new Audio(url);
-        currentAudio.onended = () => { URL.revokeObjectURL(url); currentAudio = null; };
-        await currentAudio.play();
-        showToast(`Audio o‘qilmoqda: ${cfg.label}`);
-      } catch {
-        showToast("WebView TTS yo‘q; APK’ga TTS ko‘prigi yoki /api/tts kerak");
-      }
+        const blob = await res.blob(); if (seq !== ttsSeq) return;
+        const url = URL.createObjectURL(blob); ttsAudio = new Audio(url);
+        ttsAudio.onended = () => { URL.revokeObjectURL(url); ttsAudio = null; };
+        await ttsAudio.play(); showToast(`O‘qilmoqda (Audio): ${cfg.label}`);
+      } catch { showToast("Bu qurilmada TTS ovozi topilmadi"); }
     }
     document.getElementById("stopSpeakBtn").onclick = () => { stopSpeech(); showToast("Ovoz to‘xtatildi"); };
     document.querySelectorAll("#voiceProfiles [data-voice]").forEach(btn => {
-      btn.onclick = () => {
-        vault.voiceProfile = btn.dataset.voice;
-        saveVault();
-        speakText(`Salom, men ${VOICE_CFG[vault.voiceProfile].label} ovozidaman.`);
-      };
+      btn.onclick = () => { vault.voiceProfile = btn.dataset.voice; saveVault(); speakText(`Salom, men ${TTS_PROFILES[vault.voiceProfile].label} ovozidaman.`); };
     });
     document.getElementById("autoSpeakToggle").onclick = () => { vault.autoSpeak = !vault.autoSpeak; saveVault(); showToast(`Avto o‘qish: ${vault.autoSpeak ? "ON" : "OFF"}`); };
     document.getElementById("snowToggleBtn").onclick = () => { vault.snow = !vault.snow; snowEnabled = vault.snow; saveVault(); showToast(`Qor: ${snowEnabled ? "ON" : "OFF"}`); };
 
     function renderCustomChips() {
-      const box = document.getElementById("quickChips");
-      box.querySelectorAll("[data-custom-chip]").forEach(n => n.remove());
+      const box = document.getElementById("quickChips"); box.querySelectorAll("[data-custom-chip]").forEach(n => n.remove());
       const clearBtn = document.getElementById("clearChatBtn");
       (vault.customChips || []).forEach(c => {
         const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.customChip = "1"; b.textContent = c.label;
@@ -752,7 +723,6 @@
         box.insertBefore(b, clearBtn);
       });
     }
-
     function renderPinned() {
       const box = document.getElementById("pinnedList"); if (!box) return; box.innerHTML = "";
       if (!vault.pinned.length) { box.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-top:4px">Hali pinlangan javob yo‘q.</div>`; return; }
@@ -763,7 +733,6 @@
         box.appendChild(div);
       });
     }
-
     function syncModesUI() {
       document.querySelectorAll("#modeCards .mode-card").forEach(c => c.classList.toggle("active", c.dataset.tone === vault.persona));
       const lbl = document.getElementById("activeModeLabel"); if (lbl) lbl.textContent = `Faol: ${TONE_LABELS[vault.persona] || vault.persona}`;
@@ -772,35 +741,27 @@
       const snowBtn = document.getElementById("snowToggleBtn"); if (snowBtn) { snowBtn.textContent = `Qor: ${snowEnabled ? "ON" : "OFF"}`; snowBtn.classList.toggle("active", snowEnabled); }
       renderPinned();
     }
-
     function saveVault() {
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(vault.tokenLimit) || TOKEN_CAP));
+      vault.model = normalizeModelName(vault.model);
       snowEnabled = vault.snow !== false;
       try {
         const slim = vault.chats.slice(0, 30).map(c => ({
-          id: c.id,
-          title: c.title,
-          messages: c.messages.slice(-40).map(m => ({
-            role: m.role,
-            text: m.text,
-            err: m.err,
-            imgUrl: m.imgUrl && /^https?:\/\//i.test(m.imgUrl) ? m.imgUrl : ""
-          }))
+          id: c.id, title: c.title,
+          messages: c.messages.slice(-40).map(m => ({ role: m.role, text: m.text, err: m.err, imgUrl: m.imgUrl && /^https?:\/\//i.test(m.imgUrl) ? m.imgUrl : "" }))
         }));
         storageSet(vaultKey(), JSON.stringify({ ...vault, chats: slim }));
       } catch {}
       document.body.dataset.theme = vault.theme;
       document.getElementById("providerBadge").textContent = "PROXY";
-      document.getElementById("voiceProfileBadge").textContent = VOICE_CFG[vault.voiceProfile]?.label || "Ayol";
+      document.getElementById("voiceProfileBadge").textContent = TTS_PROFILES[vault.voiceProfile]?.label || "Ayol";
       const badge = document.getElementById("tokenBadge");
       if (isOperator()) { badge.textContent = "∞ OP"; badge.classList.add("op"); }
       else { badge.textContent = `${Math.round(vault.usedTokens / 1000)}k/${Math.round(vault.tokenLimit / 1000)}k`; badge.classList.remove("op"); }
       document.getElementById("chatTitleShort").textContent = activeChat().title;
       document.getElementById("operatorBox").style.display = isOperator() ? "block" : "none";
-      syncModesUI();
-      renderCustomChips();
+      syncModesUI(); renderCustomChips();
     }
-
     function syncNetworkBadge() {
       const st = document.getElementById("statusText"); if (!st || isBusy) return;
       st.textContent = navigator.onLine === false ? "Offline rejim" : `Chat · ${TONE_LABELS[vault.persona] || "Standart"}`;
@@ -809,69 +770,32 @@
     window.addEventListener("offline", () => { showToast("Internet aloqasi yo‘q"); syncNetworkBadge(); });
 
     // Auth
-    const OPERATOR_ID = "f1_uzz";
-    const LOCKOUT_MAX = 5;
-    const LOCKOUT_MS = 60 * 1000;
+    const OPERATOR_ID = "f1_uzz", LOCKOUT_MAX = 5, LOCKOUT_MS = 60 * 1000;
     const getLockKey = (id) => `uzc_lock_${id}`;
-    const checkLock = (id) => {
-      const until = Number(storageGet(getLockKey(id)) || 0);
-      return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
-    };
-    const recordFail = (id) => {
-      const k = `uzc_fail_${id}`;
-      const n = Number(storageGet(k) || 0) + 1;
-      storageSet(k, String(n));
-      if (n >= LOCKOUT_MAX) {
-        storageSet(getLockKey(id), String(Date.now() + LOCKOUT_MS));
-        storageSet(k, "0");
-      }
-    };
-    const clearFail = (id) => {
-      storageDel(`uzc_fail_${id}`);
-      storageDel(getLockKey(id));
-    };
+    const checkLock = (id) => { const u = Number(storageGet(getLockKey(id)) || 0); return u > Date.now() ? Math.ceil((u - Date.now()) / 1000) : 0; };
+    const recordFail = (id) => { const k = `uzc_fail_${id}`; const n = Number(storageGet(k) || 0) + 1; storageSet(k, String(n)); if (n >= LOCKOUT_MAX) { storageSet(getLockKey(id), String(Date.now() + LOCKOUT_MS)); storageSet(k, "0"); } };
+    const clearFail = (id) => { storageDel(`uzc_fail_${id}`); storageDel(getLockKey(id)); };
 
     const authScreen = document.getElementById("authScreen"), authName = document.getElementById("authName"), authPass = document.getElementById("authPass"), authErr = document.getElementById("authErr"), authEnterBtn = document.getElementById("authEnterBtn");
     function completeLogin(u) { session = u; storageSet(SESSION_KEY, JSON.stringify(session)); authErr.textContent = ""; applySession(); }
     authEnterBtn.addEventListener("click", async () => {
       const rawName = (authName.value || "").trim(), pass = authPass.value || "", id = rawName.toLowerCase();
       if (!rawName) { authErr.textContent = "Ismingizni kiriting."; return; }
-      if (pass.trim().length < 4) { authErr.textContent = "Parol kamida 4 belgidan iborat bo‘lishi kerak (bo‘sh joy hisoblanmaydi)."; return; }
-      const waitSec = checkLock(id);
-      if (waitSec > 0) { authErr.textContent = `Ko‘p noto‘g‘ri urinish. ${waitSec} soniyadan keyin urining.`; return; }
-
+      if (pass.trim().length < 4) { authErr.textContent = "Parol kamida 4 belgidan iborat bo‘lishi kerak."; return; }
+      const waitSec = checkLock(id); if (waitSec > 0) { authErr.textContent = `Ko‘p noto‘g‘ri urinish. ${waitSec}s kuting.`; return; }
       authEnterBtn.disabled = true;
       try {
         const users = JSON.parse(storageGet(USERS_KEY) || "{}");
         const existing = users[id];
         if (existing) {
-          if (!existing.salt || !existing.hash) {
-            recordFail(id);
-            authErr.textContent = "Akkaunt yozuvi buzilgan. Qayta yarating yoki boshqa ism kiriting.";
-            return;
-          }
-          const check = await hashSalted(pass, existing.salt);
-          if (check !== existing.hash) {
-            recordFail(id);
-            authErr.textContent = "Parol noto‘g‘ri.";
-            return;
-          }
-          clearFail(id);
-          completeLogin({ id, name: existing.name || rawName });
-          return;
+          if (!existing.salt || !existing.hash) { recordFail(id); authErr.textContent = "Akkaunt yozuvi buzilgan."; return; }
+          if ((await hashSalted(pass, existing.salt)) !== existing.hash) { recordFail(id); authErr.textContent = "Parol noto‘g‘ri."; return; }
+          clearFail(id); completeLogin({ id, name: existing.name || rawName }); return;
         }
-
-        if (id === OPERATOR_ID && !confirm("F1_UZZ operator akkauntini shu qurilmada yaratmoqchimisiz?")) {
-          authErr.textContent = "Operator akkaunti yaratilmadi.";
-          return;
-        }
-
-        const salt = randomSalt();
-        const hash = await hashSalted(pass, salt);
+        if (id === OPERATOR_ID && !confirm("F1_UZZ operator akkauntini shu qurilmada yaratmoqchimisiz?")) { authErr.textContent = "Bekor qilindi."; return; }
+        const salt = randomSalt(), hash = await hashSalted(pass, salt);
         users[id] = { name: rawName, salt, hash, createdAt: Date.now() };
-        storageSet(USERS_KEY, JSON.stringify(users));
-        clearFail(id);
-        completeLogin({ id, name: rawName });
+        storageSet(USERS_KEY, JSON.stringify(users)); clearFail(id); completeLogin({ id, name: rawName });
       } catch (e) { authErr.textContent = "Kirishda xato: " + (e?.message || "qayta urining"); }
       finally { authEnterBtn.disabled = false; }
     });
@@ -880,7 +804,7 @@
     function applySession() {
       if (!session) { authName.value = ""; authPass.value = ""; authScreen.classList.remove("hidden"); authScreen.style.display = "grid"; return; }
       authScreen.classList.add("hidden"); authScreen.style.display = "none";
-      document.getElementById("userTitle").textContent = isOperator() ? "UzCreator · F1_UZZ (Demo)" : `UzCreator · ${session.name} (Demo)`;
+      document.getElementById("userTitle").textContent = isOperator() ? "UzCreator · F1_UZZ" : `UzCreator · ${session.name}`;
       vault = loadVault(); snowEnabled = vault.snow !== false; saveVault(); renderDrawer(); renderChat();
     }
 
@@ -952,7 +876,7 @@
       const foot = document.createElement("div"); foot.className = "msg-foot";
       if (role === "user") { const edit = document.createElement("button"); edit.className = "mini"; edit.textContent = "Tahrir"; edit.onclick = () => { inputEl.value = text; inputEl.focus(); }; foot.append(edit); }
       else if (!isErr) {
-        const speak = document.createElement("button"); speak.className = "mini"; speak.textContent = `🔊 ${VOICE_CFG[vault.voiceProfile]?.label || "O‘qi"}`; speak.onclick = () => speakText(body.textContent || "");
+        const speak = document.createElement("button"); speak.className = "mini"; speak.textContent = `🔊 ${TTS_PROFILES[vault.voiceProfile]?.label || "O‘qi"}`; speak.onclick = () => speakText(body.textContent || "");
         const copy = document.createElement("button"); copy.className = "mini"; copy.textContent = "Nusxa"; copy.onclick = () => { navigator.clipboard?.writeText(body.textContent || ""); showToast("Nusxalandi"); };
         const pin = document.createElement("button"); pin.className = "mini"; pin.textContent = isPinned ? "📌 Pinlangan" : "📌 Pin";
         pin.onclick = () => { const i = vault.pinned.indexOf(text); if (i === -1) vault.pinned.unshift(text); else vault.pinned.splice(i, 1); saveVault(); renderChat(); };
@@ -965,7 +889,7 @@
     function renderChat(filter = "") {
       const ch = activeChat(); chatEl.innerHTML = ""; const q = filter.trim().toLowerCase();
       const list = q ? ch.messages.filter(m => String(m.text || "").toLowerCase().includes(q)) : ch.messages;
-      if (!list.length) { addBubble("ai", "Tayyor (Demo). Rejim, 3 xil ovoz, qor effekti, galereyadan rasm yuklash va pluginlar faol."); return; }
+      if (!list.length) { addBubble("ai", "Tayyor. Shaffof Glass Studio, 3 ovozli TTS, rasm tahlili va 10 ta premium funksiya faol."); return; }
       list.forEach(m => chatEl.appendChild(createBubble(m.role, m.text, m.err, m.imgUrl).el));
       chatEl.scrollTop = chatEl.scrollHeight;
     }
@@ -975,7 +899,7 @@
     document.getElementById("chatSearchClose").onclick = () => { searchBar.classList.remove("show"); chatSearchInput.value = ""; renderChat(); };
     chatSearchInput.oninput = () => renderChat(chatSearchInput.value);
 
-    // Voice (SpeechRecognition + MediaRecorder fallback)
+    // Voice input
     const voiceBtn = document.getElementById("voiceBtn"), SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     let isRecordingVoice = false, mediaRecorder = null, audioChunks = [];
     async function startAudioFallback() {
@@ -1032,10 +956,7 @@
     }
     function extractImageFromProxy(data) {
       if (typeof data?.imageUrl === "string" && data.imageUrl) return data.imageUrl;
-      if (typeof data?.imageBase64 === "string" && data.imageBase64) {
-        const mime = data.mimeType || "image/png";
-        return `data:${mime};base64,${data.imageBase64}`;
-      }
+      if (typeof data?.imageBase64 === "string" && data.imageBase64) return `data:${data.mimeType || "image/png"};base64,${data.imageBase64}`;
       if (typeof data?.image === "string" && data.image) return data.image.startsWith("data:") ? data.image : `data:image/png;base64,${data.image}`;
       const p = data?.candidates?.[0]?.content?.parts?.find(x => x?.inlineData?.data);
       return p ? `data:${p.inlineData.mimeType || "image/png"};base64,${p.inlineData.data}` : "";
@@ -1046,8 +967,7 @@
       for (const model of chain) {
         try {
           const data = await callProxyChat({ provider: "gemini", mode: "image", model, aspectRatio, style: styleKey, prompt, messages: [{ role: "user", text: prompt }] }, signal);
-          const url = extractImageFromProxy(data);
-          if (url) return { url, source: "Proxy AI" };
+          const url = extractImageFromProxy(data); if (url) return { url, source: "Proxy AI" };
         } catch (e) { if (e.name === "AbortError") throw e; lastErr = `${model}: ${e.message}`; }
       }
       throw new Error(lastErr);
@@ -1076,10 +996,7 @@
       lastUserPrompt = promptText;
       promptHistory.push(promptText); if (promptHistory.length > 25) promptHistory.shift(); promptHistIdx = -1;
       if (ch.title === "Yangi chat") ch.title = promptText.slice(0, 30);
-      const historyPayload = ch.messages.slice(-vault.ctxCount).map(x => ({
-        role: x.role === "user" ? "user" : "assistant",
-        content: x.text
-      }));
+      const historyPayload = ch.messages.slice(-vault.ctxCount).map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
       ch.messages.push({ role: "user", text: promptText, imgUrl: attachment?.dataUrl || "" });
       addBubble("user", promptText, false, attachment?.dataUrl || "");
       saveVault(); renderDrawer();
@@ -1108,7 +1025,8 @@
         return;
       }
 
-      const provider = activeProvider(), cacheKey = `${provider}:${vault.model}:${vault.persona}:${attachment ? "img:" + attachment.name + ":" : ""}${promptText}`, hit = cache.get(cacheKey);
+      const provider = activeProvider(), modelPrimary = normalizeModelName(vault.model);
+      const cacheKey = `${provider}:${modelPrimary}:${vault.persona}:${attachment ? "img:" + attachment.name + ":" : ""}${promptText}`, hit = cache.get(cacheKey);
       if (hit && Date.now() - hit.ts < CACHE_TTL_MS) {
         const r = formatToneResponse(hit.text, vault.persona);
         ch.messages.push({ role: "ai", text: r }); saveVault(); addBubble("ai", r);
@@ -1125,30 +1043,20 @@
       const timer = setTimeout(() => activeController?.abort(), REQUEST_TIMEOUT_MS), t0 = performance.now();
       try {
         const sys = PERSONAS[vault.persona] || PERSONAS.uzcreator;
-        const chain = [vault.model, ...(provider === "claude" ? CLAUDE_TEXT_CHAIN : GEMINI_TEXT_CHAIN)].filter((v, i, a) => v && a.indexOf(v) === i);
-        let raw = "";
-        let lastErr = "Proxy javob bermadi";
+        const chain = [modelPrimary, ...(provider === "claude" ? CLAUDE_TEXT_CHAIN : GEMINI_TEXT_CHAIN)].filter((v, i, a) => v && a.indexOf(v) === i);
+        let raw = "", lastErr = "Proxy javob bermadi";
         for (const m of chain) {
           try {
             const data = await callProxyChat({
-              provider,
-              model: m,
-              message: promptText,
-              system: sys,
-              temperature: vault.temperature,
-              top_p: vault.topP,
-              max_tokens: vault.maxOutputTokens,
-              imageData: attachment?.dataUrl || "",
-              imageMime: attachment?.mime || "",
+              provider, model: m, message: promptText, system: sys,
+              temperature: vault.temperature, top_p: vault.topP, max_tokens: vault.maxOutputTokens,
+              imageData: attachment?.dataUrl || "", imageMime: attachment?.mime || "",
               history: historyPayload,
               messages: ch.messages.slice(-vault.ctxCount).map(x => ({ role: x.role === "user" ? "user" : "model", text: x.text }))
             }, activeController.signal);
             raw = data?.reply || data?.text || (data?.candidates || []).flatMap(c => (c?.content?.parts || []).map(p => p.text || "")).join("");
             if (raw.trim()) break;
-          } catch (e) {
-            if (e.name === "AbortError") throw e;
-            lastErr = e?.message || lastErr;
-          }
+          } catch (e) { if (e.name === "AbortError") throw e; lastErr = e?.message || lastErr; }
         }
         if (!raw.trim()) throw new Error(lastErr);
         const finalText = formatToneResponse(raw, vault.persona);
@@ -1235,79 +1143,49 @@
     });
 
     const modal = document.getElementById("modal");
-    const elOpTok = document.getElementById("operatorTokenInput");
-    const elApiKey = document.getElementById("apiKeyInput");
-    const elProv = document.getElementById("providerSelect");
-    const elModel = document.getElementById("modelInput");
-    const elImgModel = document.getElementById("gemImgModelInput");
-    const elLimit = document.getElementById("limitInput");
+    const elOpTok = document.getElementById("operatorTokenInput"), elApiKey = document.getElementById("apiKeyInput"), elProv = document.getElementById("providerSelect"), elModel = document.getElementById("modelInput"), elImgModel = document.getElementById("gemImgModelInput"), elLimit = document.getElementById("limitInput");
 
     document.getElementById("settingsBtn").onclick = () => {
-      elOpTok.value = vault.operatorToken || "";
-      elApiKey.value = unpackKey(vault.apiKeyEnc);
-      elProv.value = vault.providerPref || "gemini";
-      elModel.value = vault.model || "gemini-2.5-flash";
-      elImgModel.value = vault.gemImgModel || "gemini-2.5-flash-image";
-      elLimit.value = vault.tokenLimit;
+      elOpTok.value = vault.operatorToken || ""; elApiKey.value = unpackKey(vault.apiKeyEnc);
+      elProv.value = vault.providerPref || "gemini"; elModel.value = normalizeModelName(vault.model);
+      elImgModel.value = vault.gemImgModel || "gemini-2.5-flash-image"; elLimit.value = vault.tokenLimit;
       modal.classList.add("open");
     };
     document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
     document.getElementById("saveApiBtn").onclick = () => {
-      vault.operatorToken = elOpTok.value.trim();
-      vault.apiKeyEnc = packKey(elApiKey.value);
-      vault.providerPref = elProv.value;
-      vault.model = elModel.value.trim() || "gemini-2.5-flash";
+      vault.operatorToken = elOpTok.value.trim(); vault.apiKeyEnc = packKey(elApiKey.value);
+      vault.providerPref = elProv.value; vault.model = normalizeModelName(elModel.value);
       vault.gemImgModel = elImgModel.value.trim() || "gemini-2.5-flash-image";
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(elLimit.value) || TOKEN_CAP));
-      saveVault();
-      modal.classList.remove("open");
-      showToast("Saqlandi");
+      saveVault(); modal.classList.remove("open"); showToast("Saqlandi");
     };
     document.getElementById("testApiBtn").onclick = async () => {
       const st = document.getElementById("apiTestStatus"); st.textContent = "Tekshirilmoqda...";
       try {
-        await callProxyChat({
-          provider: activeProvider(),
-          model: elModel.value.trim() || vault.model,
-          message: "hi",
-          max_tokens: 16,
-          messages: [{ role: "user", text: "hi" }]
-        });
+        await callProxyChat({ provider: activeProvider(), model: normalizeModelName(elModel.value || vault.model), message: "hi", max_tokens: 16, messages: [{ role: "user", text: "hi" }] });
         st.textContent = "OK — Proxy ishlayapti.";
       } catch (e) { st.textContent = `Xato: ${e.message}`; }
     };
 
     document.getElementById("genImgBtn").onclick = async () => {
-      const statusEl = document.getElementById("imgStatus");
-      const prompt = inputEl.value.trim() || "UzCreator studio art";
+      const statusEl = document.getElementById("imgStatus"), prompt = inputEl.value.trim() || "UzCreator studio art";
       statusEl.textContent = "Rasm yaratilmoqda...";
       try {
-        const r = await createImage(prompt);
-        statusEl.textContent = `Tayyor (${r.source})`;
+        const r = await createImage(prompt); statusEl.textContent = `Tayyor (${r.source})`;
         const msg = `Rasm tayyor — **${r.source}**.`;
-        activeChat().messages.push({ role: "ai", text: msg, imgUrl: r.url });
-        saveVault();
-        addBubble("ai", msg, false, r.url);
-      } catch (e) {
-        const errMsg = e?.message || "Rasm yaratishda xato.";
-        statusEl.textContent = errMsg;
-        addBubble("ai", errMsg, true);
-        showToast(errMsg);
-      }
+        activeChat().messages.push({ role: "ai", text: msg, imgUrl: r.url }); saveVault(); addBubble("ai", msg, false, r.url);
+      } catch (e) { const errMsg = e?.message || "Rasm yaratishda xato."; statusEl.textContent = errMsg; addBubble("ai", errMsg, true); showToast(errMsg); }
     };
     document.getElementById("dlImgBtn").onclick = () => { if (!lastImgUrl) return showToast("Avval rasm yarating."); const a = document.createElement("a"); a.href = lastImgUrl; a.download = "uzcreator.png"; a.click(); };
     document.getElementById("regenBtn").onclick = () => { if (lastUserPrompt) sendPrompt(lastUserPrompt); };
-    document.getElementById("enhanceBtn").onclick = () => { if (inputEl.value.trim()) inputEl.value += ", ultra detailed, 8k"; };
+    document.getElementById("enhanceBtn").onclick = () => { if (inputEl.value.trim()) inputEl.value += ", ultra detailed, 8k, sharp lighting"; };
     document.querySelectorAll("#quickChips [data-tpl]").forEach(b => { b.onclick = () => { inputEl.value = `${b.dataset.tpl}: ${inputEl.value.trim()}`; inputEl.focus(); }; });
     document.getElementById("form").onsubmit = (e) => {
       e.preventDefault();
       if (isBusy && activeController) return activeController.abort();
-      const t = inputEl.value.trim();
-      const att = pendingAttachment;
+      const t = inputEl.value.trim(), att = pendingAttachment;
       if (!t && !att) return;
-      inputEl.value = ""; inputEl.style.height = "auto";
-      clearAttachment();
-      sendPrompt(t, att);
+      inputEl.value = ""; inputEl.style.height = "auto"; clearAttachment(); sendPrompt(t, att);
     };
     document.getElementById("clearChatBtn").onclick = () => { activeChat().messages = []; saveVault(); renderChat(); showToast("Tozalandi"); };
 
