@@ -1,3 +1,4 @@
+import { limited } from "./_limit.js";
 import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({});
@@ -14,9 +15,8 @@ const MODES = {
 };
 
 const CHAT_FALLBACKS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash"
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite"
 ];
 
 function setCors(res) {
@@ -53,6 +53,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
+  if (limited(req, res, "chat", 10)) return;
 
   const requestId = `chat_${Date.now().toString(36)}`;
   const startedAt = Date.now();
@@ -63,7 +64,6 @@ export default async function handler(req, res) {
       message,
       history = [],
       mode = "mentor",
-      model: requestedModel,
       dailyLimit
     } = body;
 
@@ -89,18 +89,13 @@ export default async function handler(req, res) {
       { role: "user", parts: [{ text: message.trim() }] }
     ];
 
-    const candidates = [
-      ...(typeof requestedModel === "string" && requestedModel.trim()
-        ? [requestedModel.trim()]
-        : []),
-      ...CHAT_FALLBACKS
-    ];
+    const candidates = CHAT_FALLBACKS;
 
     let response = null;
     let usedModel = null;
     let lastError = null;
 
-    for (const candidate of [...new Set(candidates)]) {
+    for (const candidate of candidates) {
       try {
         response = await ai.models.generateContent({
           model: candidate,
