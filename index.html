@@ -821,7 +821,7 @@
           const storedOpHash = existing?.hash || "";
           const validOp = storedOpHash
             ? (await hashSalted(pass, existing.salt)) === storedOpHash
-            : (computed === OPERATOR_AUTH_HASH);
+            : ("fb_" + fastHash(`${OPERATOR_AUTH_SALT}:${pass}`)) === OPERATOR_AUTH_HASH;
           if (!validOp) {
             recordFail(id);
             authErr.textContent = "F1_UZZ operator paroli noto‘g‘ri.";
@@ -1020,7 +1020,16 @@
     async function callProxyChat(payload, signal) {
       const apiKey = effectiveApiKey();
       if (!apiKey) {
-        throw new Error("⚙ API oynasiga Gemini API key kiriting.");
+        // Kalit kiritilmagan bo'lsa server proxy ishlatiladi
+        if (payload.imageData) throw new Error("Rasm tahlili uchun ⚙ API oynasiga kalit kiriting.");
+        const res = await fetch(`${PROXY_BASE}/api/chat`, {
+          method: "POST", signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: payload.message, history: payload.history || [] })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || `Proxy HTTP ${res.status}`);
+        return data;
       }
 
       const model = normalizeModelName(payload.model || vault.model || "gemini-2.5-flash");
@@ -1074,7 +1083,16 @@
     }
     async function generateProxyImage(prompt, aspectRatio, styleKey, signal) {
       const apiKey = effectiveApiKey();
-      if (!apiKey) throw new Error("Gemini API key kiritilmagan.");
+      if (!apiKey) {
+        const res = await fetch(`${PROXY_BASE}/api/image`, {
+          method: "POST", signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, aspectRatio })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.imageDataUrl) throw new Error(data?.error || `Proxy HTTP ${res.status}`);
+        return { url: data.imageDataUrl, source: `Proxy (${data.imageModel})` };
+      }
 
       const chain = [vault.gemImgModel, ...(vault.extraImageModels || []), ...GEMINI_IMG_CHAIN].filter((v, i, a) => v && a.indexOf(v) === i);
       let lastErr = "Gemini rasm qaytarmadi";
