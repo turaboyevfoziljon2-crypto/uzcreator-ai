@@ -10,7 +10,7 @@
     :root {
       --bg: #050d16; --bg-2: #0b1f30; --glass: rgba(14, 34, 52, 0.58); --glass-2: rgba(22, 52, 78, 0.78);
       --border: rgba(186, 230, 253, 0.22); --text: #f0f9ff; --muted: #9ec0d4; --accent: #0ea5e9;
-      --gold: #f59e0b; --err: #ef4444; --radius: 18px; --banner-lift: 24px;
+      --gold: #f59e0b; --err: #ef4444; --radius: 18px; --banner-lift: 56px;
     }
     body[data-theme="aurora"] { --bg:#071022; --bg-2:#13264a; --glass:rgba(20,38,74,0.58); --glass-2:rgba(33,60,112,0.78); --accent:#38bdf8; --gold:#fbbf24; }
     body[data-theme="cyber"]  { --bg:#041316; --bg-2:#0a2c31; --glass:rgba(10,44,49,0.58); --glass-2:rgba(16,66,74,0.78); --accent:#2dd4bf; --gold:#f59e0b; }
@@ -648,8 +648,8 @@
       }
     };
 
-    // TTS (3 ovoz: Yosh bola, Erkak, Ayol)
-    let cachedVoices = [];
+    // TTS (3 ovoz: Yosh bola, Erkak, Ayol + Audio fallback)
+    let cachedVoices = [], currentAudio = null;
     if ("speechSynthesis" in window) {
       const refreshVoices = () => { cachedVoices = speechSynthesis.getVoices() || []; };
       refreshVoices();
@@ -662,21 +662,53 @@
       const list = pool.length ? pool : cachedVoices;
       return list.find(v => hints.some(h => v.name.toLowerCase().includes(h))) || list[0];
     }
-    function speakText(text, profile = vault.voiceProfile) {
-      if (!("speechSynthesis" in window)) return showToast("TTS qo‘llab-quvvatlanmaydi");
+    function stopSpeech() {
+      if ("speechSynthesis" in window) {
+        try { speechSynthesis.cancel(); } catch {}
+      }
+      if (currentAudio) {
+        try { currentAudio.pause(); currentAudio.currentTime = 0; } catch {}
+        currentAudio = null;
+      }
+    }
+    async function speakText(text, profile = vault.voiceProfile) {
       const clean = String(text || "").replace(/```[\s\S]*?```/g, "kod bloki").replace(/[*#_`]/g, "").trim();
       if (!clean) return;
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(clean);
       const cfg = VOICE_CFG[profile] || VOICE_CFG.female;
-      const v = pickVoice(profile);
-      if (v) { u.voice = v; u.lang = v.lang; }
-      u.pitch = cfg.pitch; u.rate = cfg.rate; u.volume = cfg.volume;
-      u.onerror = () => showToast("Ovoz chiqarishda xato");
-      speechSynthesis.speak(u);
-      showToast(`O‘qilmoqda: ${cfg.label}`);
+      stopSpeech();
+
+      if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+        const voices = speechSynthesis.getVoices() || [];
+        if (voices.length) {
+          const u = new SpeechSynthesisUtterance(clean);
+          const v = pickVoice(profile);
+          if (v) { u.voice = v; u.lang = v.lang; }
+          u.pitch = cfg.pitch; u.rate = cfg.rate; u.volume = cfg.volume;
+          u.onerror = () => showToast("Ovoz chiqarishda xato");
+          speechSynthesis.speak(u);
+          showToast(`O‘qilmoqda: ${cfg.label}`);
+          return;
+        }
+      }
+
+      try {
+        const res = await fetch(`${PROXY_BASE}/api/tts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: clean.slice(0, 600), voice: profile })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudio = new Audio(url);
+        currentAudio.onended = () => { URL.revokeObjectURL(url); currentAudio = null; };
+        await currentAudio.play();
+        showToast(`Audio o‘qilmoqda: ${cfg.label}`);
+      } catch {
+        showToast("WebView TTS yo‘q; APK’ga TTS ko‘prigi yoki /api/tts kerak");
+      }
     }
-    document.getElementById("stopSpeakBtn").onclick = () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); showToast("Ovoz to‘xtatildi"); };
+    document.getElementById("stopSpeakBtn").onclick = () => { stopSpeech(); showToast("Ovoz to‘xtatildi"); };
     document.querySelectorAll("#voiceProfiles [data-voice]").forEach(btn => {
       btn.onclick = () => {
         vault.voiceProfile = btn.dataset.voice;
@@ -744,29 +776,75 @@
     window.addEventListener("online", () => { showToast("Internet tiklandi"); syncNetworkBadge(); });
     window.addEventListener("offline", () => { showToast("Internet aloqasi yo‘q"); syncNetworkBadge(); });
 
-    // Auth
+    // Auth (qattiq tekshiruv + bloklash + F1_UZZ tasdiq)
+    const OPERATOR_ID = "f1_uzz";
+    const LOCKOUT_MAX = 5;
+    const LOCKOUT_MS = 60 * 1000;
+    const getLockKey = (id) => `uzc_lock_${id}`;
+    const checkLock = (id) => {
+      const until = Number(storageGet(getLockKey(id)) || 0);
+      return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+    };
+    const recordFail = (id) => {
+      const k = `uzc_fail_${id}`;
+      const n = Number(storageGet(k) || 0) + 1;
+      storageSet(k, String(n));
+      if (n >= LOCKOUT_MAX) {
+        storageSet(getLockKey(id), String(Date.now() + LOCKOUT_MS));
+        storageSet(k, "0");
+      }
+    };
+    const clearFail = (id) => {
+      storageDel(`uzc_fail_${id}`);
+      storageDel(getLockKey(id));
+    };
+
     const authScreen = document.getElementById("authScreen"), authName = document.getElementById("authName"), authPass = document.getElementById("authPass"), authErr = document.getElementById("authErr"), authEnterBtn = document.getElementById("authEnterBtn");
     function completeLogin(u) { session = u; storageSet(SESSION_KEY, JSON.stringify(session)); authErr.textContent = ""; applySession(); }
     authEnterBtn.addEventListener("click", async () => {
-      const name = (authName.value || "").trim(), pass = authPass.value || "";
-      if (!name || pass.length < 4) { authErr.textContent = "Ism va kamida 4 belgili parol kiriting."; return; }
+      const rawName = (authName.value || "").trim(), pass = authPass.value || "", id = rawName.toLowerCase();
+      if (!rawName) { authErr.textContent = "Ismingizni kiriting."; return; }
+      if (pass.trim().length < 4) { authErr.textContent = "Parol kamida 4 belgidan iborat bo‘lishi kerak (bo‘sh joy hisoblanmaydi)."; return; }
+      const waitSec = checkLock(id);
+      if (waitSec > 0) { authErr.textContent = `Ko‘p noto‘g‘ri urinish. ${waitSec} soniyadan keyin urining.`; return; }
+
       authEnterBtn.disabled = true;
       try {
-        const users = JSON.parse(storageGet(USERS_KEY) || "{}"), id = name.toLowerCase();
-        if (users[id]) {
-          const check = await hashSalted(pass, users[id].salt || "");
-          if (users[id].hash && check !== users[id].hash) { authErr.textContent = "Parol noto‘g‘ri."; return; }
-        } else {
-          const salt = randomSalt();
-          users[id] = { name, salt, hash: await hashSalted(pass, salt) };
-          storageSet(USERS_KEY, JSON.stringify(users));
+        const users = JSON.parse(storageGet(USERS_KEY) || "{}");
+        const existing = users[id];
+        if (existing) {
+          if (!existing.salt || !existing.hash) {
+            recordFail(id);
+            authErr.textContent = "Akkaunt yozuvi buzilgan. Qayta yarating yoki boshqa ism kiriting.";
+            return;
+          }
+          const check = await hashSalted(pass, existing.salt);
+          if (check !== existing.hash) {
+            recordFail(id);
+            authErr.textContent = "Parol noto‘g‘ri.";
+            return;
+          }
+          clearFail(id);
+          completeLogin({ id, name: existing.name || rawName });
+          return;
         }
-        completeLogin({ id, name });
+
+        if (id === OPERATOR_ID && !confirm("F1_UZZ operator akkauntini shu qurilmada yaratmoqchimisiz?")) {
+          authErr.textContent = "Operator akkaunti yaratilmadi.";
+          return;
+        }
+
+        const salt = randomSalt();
+        const hash = await hashSalted(pass, salt);
+        users[id] = { name: rawName, salt, hash, createdAt: Date.now() };
+        storageSet(USERS_KEY, JSON.stringify(users));
+        clearFail(id);
+        completeLogin({ id, name: rawName });
       } catch (e) { authErr.textContent = "Kirishda xato: " + (e?.message || "qayta urining"); }
       finally { authEnterBtn.disabled = false; }
     });
     document.getElementById("authGuestBtn").onclick = () => completeLogin({ id: "guest", name: "Mehmon" });
-    document.getElementById("lockBtn").onclick = () => { session = null; storageDel(SESSION_KEY); applySession(); };
+    document.getElementById("lockBtn").onclick = () => { stopSpeech(); session = null; storageDel(SESSION_KEY); applySession(); };
     function applySession() {
       if (!session) { authName.value = ""; authPass.value = ""; authScreen.classList.remove("hidden"); authScreen.style.display = "grid"; return; }
       authScreen.classList.add("hidden"); authScreen.style.display = "none";
@@ -1135,4 +1213,3 @@
   </script>
 </body>
 </html>
-                                                                                   
