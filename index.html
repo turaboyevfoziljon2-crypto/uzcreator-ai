@@ -194,6 +194,7 @@
     <div class="history-list" id="historyList"></div>
     <div style="display:flex;gap:6px">
       <button class="btn" style="flex:1" id="exportChatBtn" type="button">Eksport JSON</button>
+      <button class="btn" style="flex:1" id="exportTxtBtn" type="button">TXT</button>
       <button class="btn" style="flex:1" id="importChatBtn" type="button">Import</button>
       <input id="importFile" type="file" accept="application/json" style="display:none" />
     </div>
@@ -348,7 +349,7 @@
       </div>
       <form class="composer-row" id="form">
         <textarea id="input" rows="1" placeholder="Xabar yoki rasm prompti yozing..."></textarea>
-        <button class="btn primary" type="submit">Yuborish</button>
+        <button class="btn primary" id="submitBtn" type="submit">Yuborish</button>
       </form>
     </section>
   </div>
@@ -375,7 +376,7 @@
         </div>
         <div class="field">
           <label>Model (ixtiyoriy)</label>
-          <input id="modelInput" placeholder="gemini-2.5-flash" />
+          <input id="modelInput" placeholder="gemini-3.5-flash-lite" />
         </div>
       </div>
       <div class="grid2">
@@ -401,11 +402,12 @@
 
     const PROXY_BASE = "https://uzcreator-ai.vercel.app";
     const TOKEN_CAP = 100000;
-    const GEMINI_TEXT_CHAIN = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    const GEMINI_TEXT_CHAIN = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
     const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image", "imagen-3.0-generate-002"];
     const CLAUDE_TEXT_CHAIN = ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"];
-    const REQUEST_TIMEOUT_MS = 30000;
+    const REQUEST_TIMEOUT_MS = 35000;
     const CACHE_TTL_MS = 10 * 60 * 1000;
+    const CACHE_MAX = 60;
     const today = () => new Date().toISOString().slice(0, 10);
 
     const STYLE_MAP = {
@@ -428,8 +430,8 @@
       concise: `${IDENTITY_RULE} Maksimum 3-4 gapda, token tejab javob ber.`
     };
 
-    const USERS_KEY = "uzc_users_v32";
-    const SESSION_KEY = "uzc_session_v32";
+    const USERS_KEY = "uzc_users_v33";
+    const SESSION_KEY = "uzc_session_v33";
     const memStore = new Map();
 
     const storageGet = (k) => { try { return localStorage.getItem(k); } catch { return memStore.get(k) || null; } };
@@ -487,7 +489,7 @@
     function createDefaultVault() {
       const id = "chat_" + Date.now();
       return {
-        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "",
+        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "gemini-3.5-flash-lite",
         gemImgModel: "gemini-2.5-flash-image", pluginUrl: "",
         tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
         persona: "uzcreator", ctxCount: 4, temperature: 0.6, topP: 0.9, maxOutputTokens: 1024,
@@ -497,7 +499,7 @@
       };
     }
 
-    function vaultKey() { return `uzc_vault_v32_${session?.id || "guest"}`; }
+    function vaultKey() { return `uzc_vault_v33_${session?.id || "guest"}`; }
 
     function loadVault() {
       const def = createDefaultVault();
@@ -505,7 +507,7 @@
         const raw = { ...def, ...JSON.parse(storageGet(vaultKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
-        if (/gemini-2\.0/i.test(raw.model || "")) raw.model = "";
+        if (/gemini-2\.0|gemini-2\.5-flash$/i.test(raw.model || "")) raw.model = "gemini-3.5-flash-lite";
         if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = def.plugins;
         if (!Array.isArray(raw.extraImageModels)) raw.extraImageModels = [];
         if (!Array.isArray(raw.customChips)) raw.customChips = [];
@@ -521,7 +523,31 @@
     const promptHistory = [];
     let promptHistIdx = -1;
     let activeController = null;
+    let isBusy = false;
     let lastUserPrompt = "";
+
+    function setCache(key, val) {
+      if (cache.size >= CACHE_MAX) {
+        const firstKey = cache.keys().next().value;
+        cache.delete(firstKey);
+      }
+      cache.set(key, val);
+    }
+
+    function setBusyState(busy) {
+      isBusy = busy;
+      const btn = document.getElementById("submitBtn");
+      if (!btn) return;
+      if (busy) {
+        btn.textContent = "To‘xtatish";
+        btn.classList.remove("primary");
+        btn.classList.add("danger");
+      } else {
+        btn.textContent = "Yuborish";
+        btn.classList.remove("danger");
+        btn.classList.add("primary");
+      }
+    }
 
     const activeChat = () => vault.chats.find(c => c.id === vault.activeChatId) || vault.chats[0];
     const hasPlugin = (name) => (vault.plugins || []).some(p => p && p.name === name && p.enabled);
@@ -585,6 +611,15 @@
       document.getElementById("operatorBox").style.display = isOperator() ? "block" : "none";
       renderCustomChips();
     }
+
+    // Online/Offline indikatori
+    function syncNetworkBadge() {
+      const st = document.getElementById("statusText");
+      if (!st || isBusy) return;
+      st.textContent = navigator.onLine === false ? "Offline rejim" : "Chat rejimi faol";
+    }
+    window.addEventListener("online", () => { showToast("Internet tiklandi"); syncNetworkBadge(); });
+    window.addEventListener("offline", () => { showToast("Internet aloqasi yo‘q"); syncNetworkBadge(); });
 
     // Auth
     const authScreen = document.getElementById("authScreen");
@@ -669,7 +704,16 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = `uzcreator-chats-${today()}.json`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast("Eksport qilindi");
+      showToast("JSON eksport qilindi");
+    };
+    document.getElementById("exportTxtBtn").onclick = () => {
+      const ch = activeChat();
+      const lines = ch.messages.map(m => `[${m.role.toUpperCase()}] ${m.text || ""}`).join("\n\n");
+      const blob = new Blob([lines || "Bo‘sh chat"], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `${(ch.title || "chat").slice(0, 24)}-${today()}.txt`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("TXT eksport qilindi");
     };
     const importFile = document.getElementById("importFile");
     document.getElementById("importChatBtn").onclick = () => importFile.click();
@@ -773,7 +817,7 @@
       const list = q ? ch.messages.filter(m => String(m.text || "").toLowerCase().includes(q)) : ch.messages;
       if (!list.length) {
         addBubble("ai", q ? "Qidiruv bo‘yicha natija topilmadi." : (isOperator()
-          ? "Xush kelibsiz, **F1_UZZ (Operator)**. Proxy ulangan, token cheksiz."
+          ? "Xush kelibsiz, **F1_UZZ (Operator)**. Proxy ulangan, **gemini-3.5-flash-lite** tayyor."
           : "Tayyor. Xabar yozing — so‘rov **Vercel proxy** orqali yuboriladi."));
         return;
       }
@@ -885,7 +929,8 @@
 
     async function callProxyText(provider, sys, slice, signal, t0, onChunk) {
       const baseChain = provider === "claude" ? CLAUDE_TEXT_CHAIN : GEMINI_TEXT_CHAIN;
-      const chain = [vault.model, ...baseChain].filter((v, i, a) => v && !/gemini-2\.0/i.test(v) && a.indexOf(v) === i);
+      const chosen = /gemini-2\.0|gemini-2\.5-flash$/i.test(vault.model || "") ? "gemini-3.5-flash-lite" : vault.model;
+      const chain = [chosen, ...baseChain].filter((v, i, a) => v && a.indexOf(v) === i);
       const messages = provider === "claude"
         ? slice.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }))
         : slice.map(m => ({ role: m.role === "user" ? "user" : "model", text: m.text }));
@@ -919,6 +964,10 @@
     }
 
     async function sendPrompt(text) {
+      if (navigator.onLine === false) {
+        addBubble("ai", "Internet aloqasi yo‘q.", true);
+        return;
+      }
       const ch = activeChat();
       const est = Math.max(30, Math.ceil(text.length / 3));
       if (!isOperator() && vault.usedTokens + est > vault.tokenLimit) {
@@ -939,13 +988,20 @@
       const activeTabMode = document.querySelector(".tab.active")?.dataset.mode || "chat";
       const looksLikeImage = activeTabMode === "image" || /(rasm|chiz|poster|tasvir|draw|image|art|manga|avatar)/i.test(text);
 
+      setBusyState(true);
+      document.getElementById("statusText").textContent = "Javob kutilmoqda...";
+
       if (looksLikeImage && hasPlugin("image_studio") && provider === "gemini") {
-        document.getElementById("imgStatus").textContent = "Proxy rasm yaratmoqda...";
-        const resImg = await createImage(text, null, "1280x720");
-        document.getElementById("imgStatus").textContent = `Tayyor (${resImg.source})`;
-        const reply = `Rasm tayyor — ${resImg.source}.`;
-        ch.messages.push({ role: "ai", text: reply, imgUrl: resImg.url, model: resImg.source });
-        saveVault(); addBubble("ai", reply, false, resImg.url, resImg.source);
+        try {
+          document.getElementById("imgStatus").textContent = "Proxy rasm yaratmoqda...";
+          const resImg = await createImage(text, null, "1280x720");
+          document.getElementById("imgStatus").textContent = `Tayyor (${resImg.source})`;
+          const reply = `Rasm tayyor — ${resImg.source}.`;
+          ch.messages.push({ role: "ai", text: reply, imgUrl: resImg.url, model: resImg.source });
+          saveVault(); addBubble("ai", reply, false, resImg.url, resImg.source);
+        } finally {
+          setBusyState(false); syncNetworkBadge();
+        }
         return;
       }
 
@@ -953,6 +1009,7 @@
       const hit = cache.get(cacheKey);
       if (hit && Date.now() - hit.ts < CACHE_TTL_MS) {
         ch.messages.push({ role: "ai", text: hit.text, model: "cache" }); saveVault(); addBubble("ai", hit.text, false, "", "cache");
+        setBusyState(false); syncNetworkBadge();
         return;
       }
 
@@ -960,6 +1017,7 @@
       aiBody.innerHTML = `<div class="typing"><i></i><i></i><i></i></div>`;
       chatEl.appendChild(aiBubble); chatEl.scrollTop = chatEl.scrollHeight;
 
+      if (activeController) activeController.abort();
       activeController = new AbortController();
       const timer = setTimeout(() => activeController?.abort(), REQUEST_TIMEOUT_MS);
       const t0 = performance.now();
@@ -979,16 +1037,18 @@
         clearTimeout(timer);
         aiBody.innerHTML = md(out.text);
         aiBubble.querySelector(".meta").lastChild.textContent = out.model;
-        cache.set(cacheKey, { text: out.text, ts: Date.now() });
+        setCache(cacheKey, { text: out.text, ts: Date.now() });
         if (!isOperator()) vault.usedTokens = Math.min(vault.tokenLimit, vault.usedTokens + (out.tokens || (est + Math.ceil(out.text.length / 3))));
         ch.messages.push({ role: "ai", text: out.text, model: out.model });
         saveVault();
       } catch (e) {
         clearTimeout(timer);
         aiBubble.classList.add("err");
-        aiBody.innerHTML = md(e.name === "AbortError" ? "Vaqt tugadi." : (e.message || "Xato."));
+        aiBody.innerHTML = md(e.name === "AbortError" ? "So‘rov to‘xtatildi yoki vaqt tugadi." : (e.message || "Xato."));
       } finally {
         activeController = null;
+        setBusyState(false);
+        syncNetworkBadge();
       }
     }
 
@@ -1010,6 +1070,7 @@
       };
     });
     document.getElementById("regenBtn").onclick = () => {
+      if (isBusy) return showToast("Javob kutilmoqda...");
       const last = lastUserPrompt || [...activeChat().messages].reverse().find(m => m.role === "user")?.text;
       if (!last) return showToast("Qayta yaratish uchun xabar yo‘q.");
       sendPrompt(last);
@@ -1029,12 +1090,18 @@
 
     // Image buttons
     document.getElementById("genImgBtn").onclick = async () => {
+      if (isBusy) return showToast("Jarayon davom etmoqda...");
       const p = inputEl.value.trim() || "Nexia 2 modern studio art";
+      setBusyState(true);
       document.getElementById("imgStatus").textContent = "Yaratilmoqda...";
-      const resImg = await createImage(p);
-      document.getElementById("imgStatus").textContent = `Tayyor (${resImg.source})`;
-      activeChat().messages.push({ role: "ai", text: `Rasm tayyor — ${resImg.source}`, imgUrl: resImg.url, model: resImg.source });
-      saveVault();
+      try {
+        const resImg = await createImage(p);
+        document.getElementById("imgStatus").textContent = `Tayyor (${resImg.source})`;
+        activeChat().messages.push({ role: "ai", text: `Rasm tayyor — ${resImg.source}`, imgUrl: resImg.url, model: resImg.source });
+        saveVault();
+      } finally {
+        setBusyState(false); syncNetworkBadge();
+      }
     };
     document.getElementById("dlImgBtn").onclick = () => {
       if (!lastImgUrl) return showToast("Avval Rasm yarating.");
@@ -1112,11 +1179,12 @@
     // API Modal
     const modal = document.getElementById("modal");
     const apiTestStatus = document.getElementById("apiTestStatus");
+    const operatorTokenInput = document.getElementById("operatorTokenInput");
     document.getElementById("settingsBtn").onclick = () => {
       operatorTokenInput.value = vault.operatorToken || "";
       apiKeyInput.value = unpackKey(vault.apiKeyEnc);
       providerSelect.value = vault.providerPref || "gemini";
-      modelInput.value = vault.model || "";
+      modelInput.value = vault.model || "gemini-3.5-flash-lite";
       gemImgModelInput.value = vault.gemImgModel || "gemini-2.5-flash-image";
       limitInput.value = Math.min(TOKEN_CAP, vault.tokenLimit);
       apiTestStatus.textContent = "";
@@ -1127,7 +1195,7 @@
       vault.operatorToken = operatorTokenInput.value.trim();
       vault.apiKeyEnc = packKey(apiKeyInput.value);
       vault.providerPref = providerSelect.value;
-      vault.model = modelInput.value.trim();
+      vault.model = modelInput.value.trim() || "gemini-3.5-flash-lite";
       vault.gemImgModel = gemImgModelInput.value.trim() || "gemini-2.5-flash-image";
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(limitInput.value) || TOKEN_CAP));
       saveVault(); modal.classList.remove("open"); showToast("Sozlamalar saqlandi");
@@ -1138,7 +1206,7 @@
       try {
         const data = await callProxyChat({
           provider: prov,
-          model: modelInput.value.trim() || (prov === "claude" ? "claude-3-5-haiku-20241022" : "gemini-2.5-flash"),
+          model: modelInput.value.trim() || (prov === "claude" ? "claude-3-5-haiku-20241022" : "gemini-3.5-flash-lite"),
           max_tokens: 16,
           messages: [{ role: "user", text: "hi" }]
         });
@@ -1148,12 +1216,20 @@
     };
 
     document.getElementById("form").onsubmit = (e) => {
-      e.preventDefault(); const t = inputEl.value.trim(); if (!t) return;
-      inputEl.value = ""; inputEl.style.height = "auto"; sendPrompt(t);
+      e.preventDefault();
+      if (isBusy && activeController) {
+        activeController.abort();
+        return;
+      }
+      const t = inputEl.value.trim();
+      if (!t) return;
+      inputEl.value = ""; inputEl.style.height = "auto";
+      sendPrompt(t);
     };
     document.getElementById("clearChatBtn").onclick = () => { activeChat().messages = []; saveVault(); renderChat(); showToast("Tozalandi"); };
 
     applySession();
+    syncNetworkBadge();
   </script>
 </body>
 </html>
