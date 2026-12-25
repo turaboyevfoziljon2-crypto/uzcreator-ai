@@ -1,3 +1,4 @@
+import { limited } from "./_limit.js";
 import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({});
@@ -10,8 +11,8 @@ const STYLE_MODES = {
 };
 
 const IMAGE_FALLBACKS = [
-  "imagen-3.0-generate-002",
-  "imagen-4.0-generate-001"
+  "gemini-3.1-flash-image",
+  "gemini-3.1-flash-lite-image"
 ];
 
 const ALLOWED_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
@@ -44,6 +45,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
+  if (limited(req, res, "image", 3)) return;
 
   const requestId = `img_${Date.now().toString(36)}`;
   const startedAt = Date.now();
@@ -53,8 +55,7 @@ export default async function handler(req, res) {
     const {
       prompt,
       mode = "friendly",
-      aspectRatio = "1:1",
-      imageModel
+      aspectRatio = "1:1"
     } = body;
 
     if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
@@ -65,34 +66,28 @@ export default async function handler(req, res) {
     const safeRatio = ALLOWED_RATIOS.has(aspectRatio) ? aspectRatio : "1:1";
 
     const analysis = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       contents: `Quyidagi rasm so'rovini tahlil qil (subyekt, muhit, yorug'lik) va ingliz tilida 1 qatorlik aniq image prompt yoz. Uslub: ${STYLE_MODES[activeMode]}. So'rov: ${prompt.trim()}`
     });
 
     const refinedPrompt = (analysis.text || prompt).trim();
-    const candidates = [
-      ...(typeof imageModel === "string" && imageModel.trim()
-        ? [imageModel.trim()]
-        : []),
-      ...IMAGE_FALLBACKS
-    ];
+    const candidates = IMAGE_FALLBACKS;
 
     let base64 = null;
     let usedImageModel = null;
     let lastError = null;
 
-    for (const candidate of [...new Set(candidates)]) {
+    for (const candidate of candidates) {
       try {
-        const imgRes = await ai.models.generateImages({
+        const imgRes = await ai.models.generateContent({
           model: candidate,
-          prompt: refinedPrompt,
+          contents: refinedPrompt,
           config: {
-            numberOfImages: 1,
-            outputMimeType: "image/png",
-            aspectRatio: safeRatio
+            responseModalities: ["TEXT", "IMAGE"],
+            imageConfig: { aspectRatio: safeRatio }
           }
         });
-        const bytes = imgRes?.generatedImages?.[0]?.image?.imageBytes;
+        const bytes = imgRes?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData.data;
         if (bytes) {
           base64 = bytes;
           usedImageModel = candidate;
