@@ -414,7 +414,7 @@
       <div class="field"><label>Ixtiyoriy lokal API Key (fallback)</label><input id="apiKeyInput" type="password" placeholder="AIza... yoki sk-ant-..." /></div>
       <div class="grid2">
         <div class="field"><label>Provayder</label><select id="providerSelect"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="auto">Auto (Key bo‘yicha)</option></select></div>
-        <div class="field"><label>Model (ixtiyoriy)</label><input id="modelInput" placeholder="gemini-3.5-flash-lite" /></div>
+        <div class="field"><label>Model (ixtiyoriy)</label><input id="modelInput" placeholder="gemini-2.5-flash" /></div>
       </div>
       <div class="grid2">
         <div class="field"><label>Kunlik Limit (MAX 100 000)</label><input id="limitInput" type="number" max="100000" min="1000" step="1000" value="100000" /></div>
@@ -436,7 +436,7 @@
 
     const PROXY_BASE = "https://uzcreator-ai.vercel.app";
     const TOKEN_CAP = 100000;
-    const GEMINI_TEXT_CHAIN = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
+    const GEMINI_TEXT_CHAIN = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
     const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image"];
     const CLAUDE_TEXT_CHAIN = ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"];
     const REQUEST_TIMEOUT_MS = 14000;
@@ -567,7 +567,7 @@
     function createDefaultVault() {
       const id = "chat_" + Date.now();
       return {
-        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "gemini-3.5-flash-lite",
+        theme: "studio", apiKeyEnc: "", operatorToken: "", providerPref: "gemini", model: "gemini-2.5-flash",
         gemImgModel: "gemini-2.5-flash-image", pluginUrl: "", tokenLimit: TOKEN_CAP, usedTokens: 0, usedDate: today(),
         persona: "uzcreator", ctxCount: 2, temperature: 0.5, topP: 0.9, maxOutputTokens: 512,
         voiceProfile: "female", autoSpeak: false, snow: true,
@@ -582,7 +582,7 @@
         const raw = { ...def, ...JSON.parse(storageGet(vaultKey()) || "{}") };
         if (raw.usedDate !== today()) { raw.usedTokens = 0; raw.usedDate = today(); }
         raw.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(raw.tokenLimit) || TOKEN_CAP));
-        if (/gemini-2\.0|gemini-2\.5-flash$/i.test(raw.model || "")) raw.model = "gemini-3.5-flash-lite";
+        if (/gemini-2\.0|gemini-3\.5-flash-lite/i.test(raw.model || "")) raw.model = "gemini-2.5-flash";
         if (/imagen-3\.0/i.test(raw.gemImgModel || "")) raw.gemImgModel = "gemini-2.5-flash-image";
         if (!Array.isArray(raw.plugins) || !raw.plugins.length) raw.plugins = def.plugins;
         if (!Array.isArray(raw.extraImageModels)) raw.extraImageModels = [];
@@ -1076,6 +1076,10 @@
       lastUserPrompt = promptText;
       promptHistory.push(promptText); if (promptHistory.length > 25) promptHistory.shift(); promptHistIdx = -1;
       if (ch.title === "Yangi chat") ch.title = promptText.slice(0, 30);
+      const historyPayload = ch.messages.slice(-vault.ctxCount).map(x => ({
+        role: x.role === "user" ? "user" : "assistant",
+        content: x.text
+      }));
       ch.messages.push({ role: "user", text: promptText, imgUrl: attachment?.dataUrl || "" });
       addBubble("user", promptText, false, attachment?.dataUrl || "");
       saveVault(); renderDrawer();
@@ -1123,24 +1127,30 @@
         const sys = PERSONAS[vault.persona] || PERSONAS.uzcreator;
         const chain = [vault.model, ...(provider === "claude" ? CLAUDE_TEXT_CHAIN : GEMINI_TEXT_CHAIN)].filter((v, i, a) => v && a.indexOf(v) === i);
         let raw = "";
+        let lastErr = "Proxy javob bermadi";
         for (const m of chain) {
           try {
             const data = await callProxyChat({
               provider,
               model: m,
+              message: promptText,
               system: sys,
               temperature: vault.temperature,
               top_p: vault.topP,
               max_tokens: vault.maxOutputTokens,
               imageData: attachment?.dataUrl || "",
               imageMime: attachment?.mime || "",
+              history: historyPayload,
               messages: ch.messages.slice(-vault.ctxCount).map(x => ({ role: x.role === "user" ? "user" : "model", text: x.text }))
             }, activeController.signal);
             raw = data?.reply || data?.text || (data?.candidates || []).flatMap(c => (c?.content?.parts || []).map(p => p.text || "")).join("");
             if (raw.trim()) break;
-          } catch (e) { if (e.name === "AbortError") throw e; }
+          } catch (e) {
+            if (e.name === "AbortError") throw e;
+            lastErr = e?.message || lastErr;
+          }
         }
-        if (!raw.trim()) throw new Error("Proxy javob bermadi");
+        if (!raw.trim()) throw new Error(lastErr);
         const finalText = formatToneResponse(raw, vault.persona);
         clearTimeout(timer);
         document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`;
@@ -1236,7 +1246,7 @@
       elOpTok.value = vault.operatorToken || "";
       elApiKey.value = unpackKey(vault.apiKeyEnc);
       elProv.value = vault.providerPref || "gemini";
-      elModel.value = vault.model || "gemini-3.5-flash-lite";
+      elModel.value = vault.model || "gemini-2.5-flash";
       elImgModel.value = vault.gemImgModel || "gemini-2.5-flash-image";
       elLimit.value = vault.tokenLimit;
       modal.classList.add("open");
@@ -1246,7 +1256,7 @@
       vault.operatorToken = elOpTok.value.trim();
       vault.apiKeyEnc = packKey(elApiKey.value);
       vault.providerPref = elProv.value;
-      vault.model = elModel.value.trim() || "gemini-3.5-flash-lite";
+      vault.model = elModel.value.trim() || "gemini-2.5-flash";
       vault.gemImgModel = elImgModel.value.trim() || "gemini-2.5-flash-image";
       vault.tokenLimit = Math.min(TOKEN_CAP, Math.max(1000, Number(elLimit.value) || TOKEN_CAP));
       saveVault();
@@ -1256,7 +1266,13 @@
     document.getElementById("testApiBtn").onclick = async () => {
       const st = document.getElementById("apiTestStatus"); st.textContent = "Tekshirilmoqda...";
       try {
-        await callProxyChat({ provider: activeProvider(), model: elModel.value.trim() || vault.model, max_tokens: 16, messages: [{ role: "user", text: "hi" }] });
+        await callProxyChat({
+          provider: activeProvider(),
+          model: elModel.value.trim() || vault.model,
+          message: "hi",
+          max_tokens: 16,
+          messages: [{ role: "user", text: "hi" }]
+        });
         st.textContent = "OK — Proxy ishlayapti.";
       } catch (e) { st.textContent = `Xato: ${e.message}`; }
     };
