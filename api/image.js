@@ -14,14 +14,28 @@ const IMAGE_FALLBACKS = [
   "imagen-4.0-generate-001"
 ];
 
+const ALLOWED_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
+
 function setCors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, X-Operator-Token, X-Requested-With"
+    "Content-Type, Authorization, X-Operator-Token, X-Operator-Key, X-Requested-With"
   );
   res.setHeader("Access-Control-Max-Age", "86400");
+}
+
+function parseBody(rawBody) {
+  if (!rawBody) return {};
+  if (typeof rawBody === "string") {
+    try {
+      return JSON.parse(rawBody);
+    } catch {
+      return {};
+    }
+  }
+  return rawBody;
 }
 
 export default async function handler(req, res) {
@@ -35,18 +49,20 @@ export default async function handler(req, res) {
   const startedAt = Date.now();
 
   try {
+    const body = parseBody(req.body);
     const {
       prompt,
       mode = "friendly",
       aspectRatio = "1:1",
       imageModel
-    } = req.body || {};
+    } = body;
 
     if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
       return res.status(400).json({ ok: false, requestId, error: "Prompt kiritilmadi" });
     }
 
     const activeMode = STYLE_MODES[mode] ? mode : "friendly";
+    const safeRatio = ALLOWED_RATIOS.has(aspectRatio) ? aspectRatio : "1:1";
 
     const analysis = await ai.models.generateContent({
       model: "gemini-2.5-flash",
@@ -73,7 +89,7 @@ export default async function handler(req, res) {
           config: {
             numberOfImages: 1,
             outputMimeType: "image/png",
-            aspectRatio
+            aspectRatio: safeRatio
           }
         });
         const bytes = imgRes?.generatedImages?.[0]?.image?.imageBytes;
