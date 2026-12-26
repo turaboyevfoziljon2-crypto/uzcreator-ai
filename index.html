@@ -365,6 +365,13 @@
       <div class="field" style="margin-top:8px"><label>Pluginlar JSON</label><textarea id="pluginsJson" rows="3"></textarea></div>
       <button class="btn primary" id="savePluginsBtn" type="button">Saqlash</button>
 
+      <div class="field" style="margin-top:10px">
+        <label>AI siz haqingizda eslab qoladi (faqat shu qurilmada saqlanadi, AI javob berishi uchun so‘rov bilan yuboriladi)</label>
+        <textarea id="memoryInput" rows="3" maxlength="800" style="width:100%" placeholder="Masalan: Ismim Ali. IELTS ga tayyorlanaman."></textarea>
+        <button class="btn primary" id="memorySave" type="button">Xotirani saqlash</button>
+        <button class="btn danger" id="memoryClear" type="button">Xotirani o‘chirish</button>
+      </div>
+
       <div class="op-box" id="operatorBox" style="display:none">
         <strong style="font-size:12.5px;color:#6ee7b7">OPERATOR PANELI</strong>
         <div class="grid2" style="margin-top:8px">
@@ -516,17 +523,39 @@
       }
     }
     window.addEventListener("resize", resizeSnow); resizeSnow();
+    // 200 holat: 10 harakat x 20 rang
+    const scene = { kind: 0, hue: 200 };
+    function drawScene() {
+      const W = snowCanvas.width, H = snowCanvas.height, k = scene.kind, c = snowCtx;
+      if (k || scene.hue !== 200) {
+        const g = c.createRadialGradient(W / 2, 0, 0, W / 2, 0, Math.max(W, H));
+        g.addColorStop(0, `hsla(${scene.hue},80%,55%,.28)`); g.addColorStop(1, `hsla(${(scene.hue + 60) % 360},70%,30%,.08)`);
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+      }
+      const light = `hsl(${scene.hue},90%,${k ? 75 : 96}%)`, up = k === 4 || k === 5;
+      c.fillStyle = c.strokeStyle = light;
+      for (const f of flakes) {
+        const size = f.r * 6;
+        c.font = `${size + 4}px sans-serif`;
+        if (k === 1) c.fillRect(f.x, f.y, 1.5, size);
+        else if (k === 2) c.fillText("✦", f.x, f.y);
+        else if (k === 3) c.fillText("♥", f.x, f.y);
+        else if (k === 4) { c.beginPath(); c.arc(f.x, f.y, f.r * 3, 0, 7); c.stroke(); }
+        else if (k === 6) { c.fillStyle = `hsl(${(scene.hue + f.x) % 360},90%,65%)`; c.fillRect(f.x, f.y, f.r * 3, f.r * 2); }
+        else if (k === 7) c.fillText("♪", f.x, f.y);
+        else if (k === 8) { c.beginPath(); c.ellipse(f.x, f.y, f.r * 3, f.r * 1.4, f.y / 40, 0, 7); c.fill(); }
+        else if (k === 9) c.fillText(f.r > 2.4 ? "1" : "0", f.x, f.y);
+        else { c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); }
+        const speed = k === 1 ? 7 : k === 6 ? 2 : 1;
+        f.y += up ? -f.s : f.s * speed;
+        f.x += f.d + Math.sin(f.y * 0.015) * 0.25;
+        if (f.y > H + 10 || f.y < -20) { f.y = up ? H + 6 : -6; f.x = Math.random() * W; }
+        if (f.x > W) f.x = 0; if (f.x < 0) f.x = W;
+      }
+    }
     (function drawSnow() {
       snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
-      if (snowEnabled) {
-        snowCtx.fillStyle = "rgba(240, 249, 255, 0.78)";
-        for (const f of flakes) {
-          snowCtx.beginPath(); snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2); snowCtx.fill();
-          f.y += f.s; f.x += f.d + Math.sin(f.y * 0.015) * 0.25;
-          if (f.y > snowCanvas.height) { f.y = -6; f.x = Math.random() * snowCanvas.width; }
-          if (f.x > snowCanvas.width) f.x = 0; if (f.x < 0) f.x = snowCanvas.width;
-        }
-      }
+      if (snowEnabled) drawScene();
       requestAnimationFrame(drawSnow);
     })();
 
@@ -1743,6 +1772,106 @@
         note.append(v, a);
       } catch (e) { note.querySelector(".md-p").textContent = "Video yasalmadi: " + e.message; }
       finally { setBusyState(false); syncNetworkBadge(); }
+    };
+  </script>
+  <script>
+    const KINDS = [/qor|qish|sovuq|снег|snow/, /yomg|xafa|g‘amgin|yig‘|rain|дожд/, /yulduz|koinot|tun |orzu|space|kosmos/, /sevgi|yurak|yaxshi ko‘r|love|muhabbat|rahmat/, /dengiz|suv|baliq|okean|water/, /olov|issiq|g‘azab|jahl|sport|fire/, /tabrik|bayram|tug‘ilgan|yutuq|zo‘r|ura|party/, /musiqa|qo‘shiq|kuy|music|song/, /tabiat|daraxt|o‘rmon|bahor|kuz|gul|nature/, /kod|dastur|python|javascript|html|server|api/];
+    function setScene(text) {
+      const t = text.toLowerCase().replace(/['`’ʻ]/g, "‘");
+      const kind = KINDS.findIndex(re => re.test(t));
+      if (kind < 0) return;
+      let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      scene.kind = kind; scene.hue = (h % 20) * 18;
+    }
+    let sceneTimer;
+    new MutationObserver(() => {
+      clearTimeout(sceneTimer);
+      sceneTimer = setTimeout(() => {
+        const last = activeChat().messages.slice(-2).map(m => m.text).join(" ");
+        if (last) setScene(last); else { scene.kind = 0; scene.hue = 200; }
+      }, 300);
+    }).observe(chatEl, { childList: true, subtree: true });
+  </script>
+  <script>
+    PERSONAS.uzcreator = `${IDENTITY_RULE} Isming UzCreator AI. Foydalanuvchi tilida, o‘zbekcha bo‘lsa adabiy va tabiiy o‘zbekchada, samimiy va professional gapir. Avval savolga to‘g‘ridan-to‘g‘ri javob ber, keyin kerak bo‘lsa qisqa tushuntir. Uzun javobni qisqa bandlarga bo‘l. Bilmasang ochiq ayt, fakt va raqamlarni to‘qima. Savol noaniq bo‘lsa, bitta aniqlashtiruvchi savol ber. Ortiqcha maqtov va takrordan qoch.`;
+
+    async function readSSE(res, signal) {
+      const reader = res.body.getReader(), dec = new TextDecoder(), box = chatEl.querySelector(".wave-loader")?.parentElement;
+      let buf = "", out = "", chunks = [], painted = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        buf += dec.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buf.split("\n"); buf = done ? "" : lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          let d; try { d = JSON.parse(line.slice(5)); } catch { continue; }
+          const cand = d.candidates?.[0];
+          out += (cand?.content?.parts || []).map(p => p.text || "").join("") || d.choices?.[0]?.delta?.content || d.response || "";
+          chunks.push(...(cand?.groundingMetadata?.groundingChunks || []));
+        }
+        if (box && out && (done || Date.now() - painted > 80)) {
+          const atEnd = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 80;
+          box.innerHTML = md(out); painted = Date.now();
+          if (atEnd) chatEl.scrollTop = chatEl.scrollHeight;
+        }
+        if (done) return { out, chunks };
+      }
+    }
+    const jsonWorker = askWorker;
+    askWorker = async function (body, signal) {
+      if (body.type !== "chat") return jsonWorker(body, signal);
+      const res = await fetch(AI_URL, { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stream: true }) });
+      if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream")) {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Server HTTP ${res.status}`);
+        return data;
+      }
+      const { out, chunks } = await readSSE(res, signal);
+      const links = chunks.slice(0, 3).map(x => x.web && `- ${x.web.title}: ${x.web.uri}`).filter(Boolean);
+      return { reply: out && links.length ? `${out}\n\nManbalar:\n${links.join("\n")}` : out };
+    };
+    const jsonGemini = callGeminiDirect;
+    callGeminiDirect = async function (path, body, apiKey, signal) {
+      if (!chatEl.querySelector(".wave-loader")) return jsonGemini(path, body, apiKey, signal);
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${path.replace(":generateContent", ":streamGenerateContent")}?alt=sse`, { method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": cleanKey(apiKey) }, body: JSON.stringify(body) });
+      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`); }
+      const { out, chunks } = await readSSE(res, signal);
+      return { candidates: [{ content: { parts: [{ text: out }] }, groundingMetadata: { groundingChunks: chunks } }] };
+    };
+  </script>
+  <script>
+    const memoryInput = document.getElementById("memoryInput");
+    const SECRET = /parol|password|пароль|api[\s_-]?key|token|maxfiy|karta|pasport|\bsk-|AIza|\d{7,}|(\d[ -]?){12,}/i;
+    function setMemory(text) {
+      vault.memory = text.slice(0, 800); memoryInput.value = vault.memory; saveVault();
+    }
+    document.querySelector('.tab[data-mode="plugins"]').addEventListener("click", () => memoryInput.value = vault.memory || "");
+    document.getElementById("memorySave").onclick = () => {
+      const t = memoryInput.value.trim();
+      if (SECRET.test(t)) return showToast("Parol, kalit yoki raqamlarni yozmang");
+      setMemory(t); showToast("Saqlandi");
+    };
+    document.getElementById("memoryClear").onclick = () => { setMemory(""); showToast("Xotira o‘chirildi"); };
+    // only explicit requests are remembered
+    function rememberFrom(text) {
+      const m = text.match(/^\s*(?:eslab qol|yodda tut)\s*[:,-]?\s*(.{3,200})$/i) || text.match(/^\s*((?:mening )?ismim\s+[^?.!,]{2,40})[.!]?\s*$/i);
+      if (!m || /\?|nima|kim\b/i.test(m[1])) return;
+      if (SECRET.test(m[1])) return showToast("Bu maxfiy ma’lumotga o‘xshaydi, eslab qolmadim");
+      let lines = (vault.memory || "").split("\n").filter(Boolean);
+      if (/ismim/i.test(m[1])) lines = lines.filter(l => !/ismim/i.test(l));
+      if (!lines.includes(m[1].trim())) lines.push(m[1].trim());
+      while (lines.join("\n").length > 800) lines.shift();
+      setMemory(lines.join("\n")); showToast("Eslab qoldim");
+    }
+    const memorySend = sendPrompt;
+    sendPrompt = function (text, attachment) {
+      if (!isBusy && text) rememberFrom(text);
+      return memorySend(text, attachment);
+    };
+    const memoryChat = callProxyChat;
+    callProxyChat = function (p, signal) {
+      const system = vault.memory ? `${p.system || PERSONAS.uzcreator} Foydalanuvchi o‘zi aytgan ma’lumotlar (faqat o‘rinli bo‘lsa ishlat): ${vault.memory}` : p.system;
+      return memoryChat({ ...p, system }, signal);
     };
   </script>
 </body>
