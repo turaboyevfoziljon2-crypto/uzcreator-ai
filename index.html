@@ -445,8 +445,6 @@
     const PROXY_BASE = "https://uzcreator-ai.vercel.app";
     const TOKEN_CAP = 100000;
     const OPERATOR_ID = "f1_uzz";
-    const OPERATOR_AUTH_SALT = "uzc_op_salt_v1";
-    const OPERATOR_AUTH_HASH = "fb_4d1a8f92c6e1b034";
 
     const GEMINI_TEXT_CHAIN = ["gemini-3.5-flash-lite"];
     const GEMINI_IMG_CHAIN = ["gemini-2.5-flash-image"];
@@ -809,57 +807,6 @@
     const authScreen = document.getElementById("authScreen"), authName = document.getElementById("authName"), authPass = document.getElementById("authPass"), authErr = document.getElementById("authErr"), authEnterBtn = document.getElementById("authEnterBtn");
     function completeLogin(u) { session = u; storageSet(SESSION_KEY, JSON.stringify(session)); authErr.textContent = ""; applySession(); }
 
-    document.getElementById("authRegBtn").onclick = () => authEnterBtn.dispatchEvent(new CustomEvent("click", { detail: "register" }));
-    authEnterBtn.addEventListener("click", async (ev) => {
-      const rawName = (authName.value || "").trim(), pass = authPass.value || "", id = rawName.toLowerCase();
-      if (!rawName) { authErr.textContent = "Ismingizni kiriting."; return; }
-      if (pass.trim().length < 4) { authErr.textContent = "Parol kamida 4 belgidan iborat bo‘lishi kerak."; return; }
-      const waitSec = checkLock(id); if (waitSec > 0) { authErr.textContent = `Ko‘p noto‘g‘ri urinish. ${waitSec}s kuting.`; return; }
-
-      authEnterBtn.disabled = true;
-      try {
-        const users = JSON.parse(storageGet(USERS_KEY) || "{}");
-        const existing = users[id];
-
-        if (id === OPERATOR_ID) {
-          const computed = await hashSalted(pass, OPERATOR_AUTH_SALT);
-          const storedOpHash = existing?.hash || "";
-          const validOp = storedOpHash
-            ? (await hashSalted(pass, existing.salt)) === storedOpHash
-            : ("fb_" + fastHash(`${OPERATOR_AUTH_SALT}:${pass}`)) === OPERATOR_AUTH_HASH;
-          if (!validOp) {
-            recordFail(id);
-            authErr.textContent = "Parol noto‘g‘ri.";
-            return;
-          }
-          if (!existing) {
-            users[id] = { name: "F1_UZZ", salt: OPERATOR_AUTH_SALT, hash: computed, role: "operator", createdAt: Date.now() };
-            storageSet(USERS_KEY, JSON.stringify(users));
-          }
-          clearFail(id);
-          completeLogin({ id: OPERATOR_ID, name: "F1_UZZ", role: "operator" });
-          return;
-        }
-
-        if (existing && ev.detail === "register") { authErr.textContent = "Bu nom band. Kirish tugmasini bosing."; return; }
-        if (existing) {
-          if (!existing.salt || !existing.hash) { recordFail(id); authErr.textContent = "Akkaunt yozuvi buzilgan."; return; }
-          if ((await hashSalted(pass, existing.salt)) !== existing.hash) { recordFail(id); authErr.textContent = "Parol noto‘g‘ri."; return; }
-          clearFail(id);
-          completeLogin({ id, name: existing.name || rawName, role: "user" });
-          return;
-        }
-
-        if (ev.detail !== "register") { authErr.textContent = "Bunday akkaunt yo‘q. Nomni tekshiring yoki Ro‘yxatdan o‘tishni bosing."; return; }
-
-        const salt = randomSalt(), hash = await hashSalted(pass, salt);
-        users[id] = { name: rawName, salt, hash, role: "user", createdAt: Date.now() };
-        storageSet(USERS_KEY, JSON.stringify(users));
-        clearFail(id);
-        completeLogin({ id, name: rawName, role: "user" });
-      } catch (e) { authErr.textContent = "Kirishda xato: " + (e?.message || "qayta urining"); }
-      finally { authEnterBtn.disabled = false; }
-    });
     document.getElementById("authGuestBtn").onclick = () => completeLogin({ id: "guest", name: "Mehmon", role: "guest" });
     document.getElementById("lockBtn").onclick = () => { stopSpeech(); session = null; storageDel(SESSION_KEY); applySession(); };
     function applySession() {
@@ -1070,11 +1017,14 @@
         reqBody.systemInstruction = { parts: [{ text: String(payload.system) }] };
       }
 
-      const data = await callGeminiDirect(`models/${model}:generateContent`, reqBody, apiKey, signal);
+      let data;
+      try { data = await callGeminiDirect(`models/${model}:generateContent`, { ...reqBody, tools: [{ google_search: {} }] }, apiKey, signal); }
+      catch (e) { if (e.name === "AbortError") throw e; data = await callGeminiDirect(`models/${model}:generateContent`, reqBody, apiKey, signal); }
+      const links = (data?.candidates?.[0]?.groundingMetadata?.groundingChunks || []).slice(0, 3).map(x => x.web && `- ${x.web.title}: ${x.web.uri}`).filter(Boolean);
       const reply = (data?.candidates || [])
         .flatMap((c) => (c?.content?.parts || []).map((p) => p?.text || ""))
         .join("");
-      return { ...data, model, reply };
+      return { ...data, model, reply: reply && links.length ? `${reply}\n\nManbalar:\n${links.join("\n")}` : reply };
     }
 
     function extractImageFromProxy(data) {
@@ -1631,6 +1581,47 @@
       return limitedSend(text, attachment);
     };
     if (session) upgradeVault();
+  </script>
+  <script>
+    async function serverAuth(type) {
+      const name = authName.value.trim(), pass = authPass.value;
+      if (name.length < 2 || pass.length < 4) { authErr.textContent = "Ism (2+ harf) va parol (4+ belgi) kiriting."; return; }
+      const buttons = [authEnterBtn, document.getElementById("authRegBtn")];
+      buttons.forEach(b => b.disabled = true); authErr.textContent = "Tekshirilmoqda...";
+      try { const u = await askWorker({ type, name, pass }); completeLogin({ ...u, server: true }); }
+      catch (e) { authErr.textContent = e.message; }
+      finally { buttons.forEach(b => b.disabled = false); }
+    }
+    authEnterBtn.onclick = () => serverAuth("login");
+    document.getElementById("authRegBtn").onclick = () => serverAuth("register");
+    if (session && session.id !== "guest" && !session.server) { session = null; storageDel(SESSION_KEY); applySession(); }
+    storageDel(USERS_KEY);
+
+    function runJs(code, out) {
+      document.querySelectorAll("iframe.runner").forEach(f => f.remove());
+      const frame = document.createElement("iframe");
+      frame.className = "runner"; frame.sandbox = "allow-scripts"; frame.style.display = "none";
+      const worker = `const log=(...a)=>postMessage(a.map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(" "));console.log=console.error=console.warn=console.info=log;onmessage=e=>{try{(0,eval)(e.data)}catch(err){log("Xato: "+err.message)}}`;
+      frame.srcdoc = `<script>const w=new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}])));w.onmessage=e=>parent.postMessage({run:e.data},"*");onmessage=e=>w.postMessage(e.data);setTimeout(()=>w.terminate(),3000)<\/script>`;
+      out.textContent = "";
+      const listen = e => { if (e.source === frame.contentWindow && out.textContent.length < 4000) out.textContent += e.data.run + "\n"; };
+      window.addEventListener("message", listen);
+      frame.onload = () => frame.contentWindow.postMessage(code, "*");
+      document.body.appendChild(frame);
+      setTimeout(() => { window.removeEventListener("message", listen); frame.remove(); if (!out.textContent) out.textContent = "(natija yo‘q)"; }, 3300);
+    }
+    chatEl.addEventListener("click", e => {
+      const btn = e.target.closest("button.run-js"); if (!btn) return;
+      runJs(btn.previousElementSibling.textContent.replace(/^(javascript|js)\s*\n/i, ""), btn.nextElementSibling);
+    });
+    new MutationObserver(() => chatEl.querySelectorAll(".msg.ai pre.md-pre:not([data-run])").forEach(pre => {
+      pre.dataset.run = "1";
+      if (!/^(javascript|js)\s*\n|console\.log/i.test(pre.textContent)) return;
+      const out = document.createElement("pre"); out.className = "md-pre";
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "mini run-js"; btn.textContent = "▶ Ishga tushirish";
+      pre.after(btn, out);
+    })).observe(chatEl, { childList: true, subtree: true });
+    if (session) renderChat();
   </script>
 </body>
 </html>
