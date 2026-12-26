@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#07131d" />
   <link rel="preconnect" href="https://uzcreator-ai.vercel.app" crossorigin />
   <title>UzCreator AI — Glass Studio</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
   <style>
     :root {
       --bg: #050d16; --bg-2: #0c2235;
@@ -393,6 +395,8 @@
         <button class="chip" data-tpl="code">💻 Kod</button>
         <button class="chip" data-tpl="summary">📝 Xulosa</button>
         <button class="chip" id="regenBtn" type="button">↻ Qayta</button>
+        <button class="chip" id="spellBtn" type="button">✅ Imlo</button>
+        <button class="chip" id="ieltsBtn" type="button">🎓 IELTS tekshiruv</button>
         <button class="chip" id="liveBtn" type="button">🎙 Jonli suhbat</button>
         <button class="chip" id="clearChatBtn" type="button">Tozalash</button>
         <span id="statusText" style="font-size:10.5px;color:var(--muted)">Chat rejimi faol</span>
@@ -1152,7 +1156,7 @@
       }
 
       const activeTabMode = document.querySelector(".tab.active")?.dataset.mode || "chat";
-      if (!attachment && (activeTabMode === "image" || /(rasm\s*yarat|chiz|poster|tasvir)/i.test(promptText)) && hasPlugin("image_studio")) {
+      if (!attachment && (activeTabMode === "image" || /(rasm(ini|ni)?\s*(yarat|chiz|qil|yasa|tayyorla)|surat(ini)?\s*(yarat|chiz|yasa)|chizib|\bchiz\b|poster|tasvirla|нарисуй)/i.test(promptText)) && hasPlugin("image_studio")) {
         setBusyState(true); document.getElementById("imgStatus").textContent = "Yaratilmoqda...";
         try {
           const resImg = await createImage(promptText, null, "1280x720");
@@ -1534,6 +1538,73 @@
       finally { looping = false; stopLive(); }
     };
     document.getElementById("stopSpeakBtn").onclick = () => { if (live) stopLive(); else stopSpeech(); showToast("To‘xtatildi"); };
+  </script>
+  <script>
+    const ttsCache = new Map();
+    const STYLES = { female: ["Kore", "warm, friendly"], male: ["Charon", "calm, confident"], child: ["Leda", "high pitch, cheerful, playful"] };
+    async function fetchVoice(text, voice) {
+      const key = effectiveApiKey();
+      if (!key || activeProvider() !== "gemini") return (await askWorker({ type: "tts", text, voice })).audio;
+      const [name, style] = STYLES[voice];
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ model: "gemini-3.8-flash-lite-tts",
+          input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
+          response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: name }] } })
+      });
+      const data = await res.json().catch(() => ({}));
+      const a = (data.steps || []).flatMap(x => x.content || []).filter(c => c.type === "audio").pop();
+      if (!a) throw new Error(data.error?.message || `TTS HTTP ${res.status}`);
+      return a.data;
+    }
+    const basicSpeak = speakText;
+    speakText = async function (raw, voice = vault.voiceProfile) {
+      const profile = normalizeVoiceKey(voice);
+      const text = String(raw || "").replace(/```[\s\S]*?```/g, " kod bloki ").replace(/[*#_`~<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+      if (!text) return;
+      stopSpeech(); const seq = ttsSeq;
+      try {
+        const k = profile + text;
+        if (!ttsCache.has(k)) {
+          showToast("Ovoz tayyorlanmoqda...");
+          ttsCache.set(k, await fetchVoice(text, profile));
+          if (ttsCache.size > 20) ttsCache.delete(ttsCache.keys().next().value);
+        }
+        if (seq !== ttsSeq) return;
+        const audio = ttsAudio = new Audio("data:audio/wav;base64," + ttsCache.get(k));
+        const ended = new Promise(res => { audio.onended = audio.onpause = audio.onerror = res; });
+        await audio.play();
+        await ended;
+      } catch (e) {
+        if (seq !== ttsSeq) return;
+        showToast("O‘zbekcha ovoz ishlamadi: " + e.message.slice(0, 80));
+        await basicSpeak(raw, voice);
+      }
+    };
+    speakLive = text => speakText(text);
+
+    const baseBubble = createBubble;
+    createBubble = function (...args) {
+      const bubble = baseBubble(...args);
+      bubble.el.querySelectorAll("img.chat-img").forEach((im, i) => {
+        if (args[0] === "user") return;
+        const a = document.createElement("a");
+        a.className = "mini"; a.textContent = "⬇ Yuklab olish"; a.href = im.src; a.download = `uzcreator-${Date.now()}-${i}.jpg`; a.style.textDecoration = "none";
+        im.after(a);
+      });
+      return bubble;
+    };
+    function askAboutInput(instruction) {
+      const t = inputEl.value.trim();
+      if (!t) return showToast("Avval matnni yozing");
+      if (isBusy) return showToast("Javobni kuting");
+      document.querySelector('.tab[data-mode="chat"]').click();
+      inputEl.value = "";
+      sendPrompt(`${instruction}\n\n"""${t}"""`, null);
+    }
+    document.getElementById("spellBtn").onclick = () => askAboutInput("Quyidagi matnning imlo va grammatik xatolarini to‘g‘rila, ma’nosini o‘zgartirma. Tuzatilgan matnni ber:");
+    document.getElementById("ieltsBtn").onclick = () => askAboutInput("IELTS examiner sifatida quyidagi inglizcha matnni bahola: taxminiy band, asosiy xatolar va yaxshilangan variant. Izohni o‘zbekcha yoz:");
+    if (session) renderChat();
   </script>
 </body>
 </html>
