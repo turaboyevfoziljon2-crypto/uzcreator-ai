@@ -172,8 +172,8 @@
   <section class="auth-screen" id="authScreen">
     <div class="auth-card glass-surface">
       <h2 style="margin:0 0 6px;font-size:20px">UzCreator AI Kirish</h2>
-      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">F1_UZZ akkaunti Operator sifatida qat'iy parol/PIN bilan himoyalanadi. API kalit Vercel proxy’da saqlanadi.</p>
-      <div class="field"><label>Ismingiz</label><input id="authName" placeholder="F1_UZZ yoki ismingiz" autocomplete="username" /></div>
+      <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">Salom! Akkauntingiz bo‘lsa kiring, bo‘lmasa «Ro‘yxatdan o‘tish» tugmasini bosib ro‘yxatdan o‘ting.</p>
+      <div class="field"><label>Ismingiz</label><input id="authName" placeholder="Ismingiz" autocomplete="username" /></div>
       <div class="field"><label>Parol (kamida 4 belgi)</label><input id="authPass" type="password" placeholder="Parolingizni kiriting" autocomplete="current-password" /></div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="btn primary" style="flex:1" id="authEnterBtn" type="button">Kirish</button>
@@ -365,7 +365,7 @@
       <button class="btn primary" id="savePluginsBtn" type="button">Saqlash</button>
 
       <div class="op-box" id="operatorBox" style="display:none">
-        <strong style="font-size:12.5px;color:#6ee7b7">OPERATOR PANELI (F1_UZZ)</strong>
+        <strong style="font-size:12.5px;color:#6ee7b7">OPERATOR PANELI</strong>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label>Qo‘shimcha Rasm Model</label><input id="opImgModel" placeholder="gemini-3.1-flash-image" /></div>
           <div class="field"><label>Yangi Tezkor Chip</label><input id="opChipLabel" placeholder="Masalan: 3D Auto" /></div>
@@ -393,16 +393,17 @@
         <button class="chip" data-tpl="code">💻 Kod</button>
         <button class="chip" data-tpl="summary">📝 Xulosa</button>
         <button class="chip" id="regenBtn" type="button">↻ Qayta</button>
+        <button class="chip" id="liveBtn" type="button">🎙 Jonli suhbat</button>
         <button class="chip" id="clearChatBtn" type="button">Tozalash</button>
         <span id="statusText" style="font-size:10.5px;color:var(--muted)">Chat rejimi faol</span>
       </div>
       <div class="attach-bar" id="attachBar">
-        <img id="attachThumb" alt="Tanlangan rasm" />
+        <div id="attachThumbs" style="display:flex;gap:6px;overflow-x:auto;max-width:70%"></div>
         <span id="attachName" style="font-size:11.5px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
         <button class="mini" id="clearAttachBtn" type="button">✕</button>
       </div>
       <form class="composer-row" id="form">
-        <input id="imgFileInput" type="file" accept="image/*" style="display:none" />
+        <input id="imgFileInput" type="file" accept="image/*" multiple style="display:none" />
         <button class="btn" id="attachImgBtn" type="button" aria-label="Galereyadan rasm">📎</button>
         <textarea id="input" rows="1" placeholder="Xabar, soat yoki rasm prompti yozing..."></textarea>
         <button class="btn" id="voiceBtn" type="button" aria-label="Ovozli kiritish">🎤</button>
@@ -414,7 +415,7 @@
   <div class="modal-backdrop" id="modal">
     <div class="modal glass-surface">
       <h3 style="margin:0 0 10px">UzCreator AI — Proxy & Operator API</h3>
-      <div class="field"><label>Operator Token (F1_UZZ uchun, ixtiyoriy)</label><input id="operatorTokenInput" type="password" placeholder="Operator token" /></div>
+      <div class="field"><label>Operator Token (ixtiyoriy)</label><input id="operatorTokenInput" type="password" placeholder="Operator token" /></div>
       <div class="field"><label>Ixtiyoriy lokal API Key (fallback)</label><input id="apiKeyInput" type="password" placeholder="AIza... yoki sk-ant-..." /></div>
       <div class="grid2">
         <div class="field"><label>Provayder</label><select id="providerSelect"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="auto">Auto (Key bo‘yicha)</option></select></div>
@@ -653,28 +654,40 @@
 
     const imgFileInput = document.getElementById("imgFileInput");
     const attachBar = document.getElementById("attachBar");
-    const attachThumb = document.getElementById("attachThumb");
+    const attachThumbs = document.getElementById("attachThumbs");
     const attachName = document.getElementById("attachName");
-    function clearAttachment() {
-      pendingAttachment = null; imgFileInput.value = ""; attachThumb.src = ""; attachName.textContent = ""; attachBar.classList.remove("show");
+    const MAX_IMAGES = 4;
+    function renderAttachment() {
+      const urls = pendingAttachment?.urls || [];
+      attachThumbs.innerHTML = "";
+      urls.forEach(u => { const im = document.createElement("img"); im.src = u; im.alt = "Tanlangan rasm"; attachThumbs.appendChild(im); });
+      attachName.textContent = urls.length ? `${urls.length} ta rasm` : "";
+      attachBar.classList.toggle("show", urls.length > 0);
     }
+    function clearAttachment() { pendingAttachment = null; imgFileInput.value = ""; renderAttachment(); }
     document.getElementById("attachImgBtn").onclick = () => imgFileInput.click();
     document.getElementById("clearAttachBtn").onclick = clearAttachment;
+    async function compressImage(file) {
+      const readerUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = readerUrl; });
+      const scale = Math.min(1, 1024 / Math.max(img.width || 1, img.height || 1));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.82);
+    }
     imgFileInput.onchange = async () => {
-      const file = imgFileInput.files?.[0]; if (!file) return;
-      try {
-        const readerUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
-        const img = new Image();
-        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = readerUrl; });
-        const scale = Math.min(1, 1024 / Math.max(img.width || 1, img.height || 1));
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        const compressed = c.toDataURL("image/jpeg", 0.82);
-        pendingAttachment = { dataUrl: compressed, mime: "image/jpeg", name: file.name };
-        attachThumb.src = compressed; attachName.textContent = file.name; attachBar.classList.add("show");
-        showToast("Rasm biriktirildi");
-      } catch { showToast("Rasmni o‘qib bo‘lmadi"); }
+      const files = [...(imgFileInput.files || [])]; if (!files.length) return;
+      const urls = [...(pendingAttachment?.urls || [])];
+      let failed = false;
+      for (const file of files.slice(0, MAX_IMAGES - urls.length)) {
+        try { urls.push(await compressImage(file)); } catch { failed = true; }
+      }
+      const extra = urls.length >= MAX_IMAGES && files.length + (pendingAttachment?.urls.length || 0) > MAX_IMAGES;
+      if (urls.length) pendingAttachment = { urls, dataUrl: urls[0], mime: "image/jpeg", name: `${urls.length} ta rasm` };
+      imgFileInput.value = ""; renderAttachment();
+      showToast(failed ? "Ba’zi rasmni o‘qib bo‘lmadi" : extra ? `Ko‘pi bilan ${MAX_IMAGES} ta rasm` : `${urls.length} ta rasm biriktirildi`);
     };
 
     let ttsVoices = [], ttsAudio = null, ttsSeq = 0;
@@ -712,7 +725,7 @@
     }
     async function speakText(rawText, voice = vault?.voiceProfile) {
       const profileKey = normalizeVoiceKey(voice), cfg = TTS_PROFILES[profileKey] || TTS_PROFILES.female;
-      const clean = String(rawText || "").replace(/```[\s\S]*?```/g, " kod bloki ").replace(/[*#_`~]/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
+      const clean = String(rawText || "").replace(/```[\s\S]*?```/g, " kod bloki ").replace(/[*#_`~]/g, "").replace(/\s+/g, " ").trim().slice(0, 3000);
       if (!clean) return;
       stopSpeech(); const seq = ttsSeq;
 
@@ -826,7 +839,7 @@
             : ("fb_" + fastHash(`${OPERATOR_AUTH_SALT}:${pass}`)) === OPERATOR_AUTH_HASH;
           if (!validOp) {
             recordFail(id);
-            authErr.textContent = "F1_UZZ operator paroli noto‘g‘ri.";
+            authErr.textContent = "Parol noto‘g‘ri.";
             return;
           }
           if (!existing) {
@@ -862,7 +875,7 @@
     function applySession() {
       if (!session) { authName.value = ""; authPass.value = ""; authScreen.classList.remove("hidden"); authScreen.style.display = "grid"; return; }
       authScreen.classList.add("hidden"); authScreen.style.display = "none";
-      document.getElementById("userTitle").textContent = isOperator() ? "UzCreator · F1_UZZ" : `UzCreator · ${session.name}`;
+      document.getElementById("userTitle").textContent = isOperator() ? "UzCreator · Operator" : `UzCreator · ${session.name}`;
       vault = loadVault(); snowEnabled = vault.snow !== false; saveVault(); renderDrawer(); renderChat();
     }
 
@@ -928,7 +941,7 @@
       const el = document.createElement("div"); el.className = `msg ${role === "user" ? "user" : "ai"} ${isErr ? "err" : ""} ${isPinned ? "pinned" : ""}`;
       el.innerHTML = `<div class="meta"><span>${role === "user" ? "SIZ" : "UZCREATOR AI"}</span><span></span></div>`;
       const body = document.createElement("div"); if (role === "user") body.textContent = text; else body.innerHTML = md(text); el.appendChild(body);
-      if (imgUrl && /^(data:image\/|https?:\/\/)/i.test(imgUrl)) { const im = document.createElement("img"); im.className = "chat-img"; im.src = imgUrl; el.appendChild(im); }
+      [].concat(imgUrl || []).forEach(u => { if (/^(data:image\/|https?:\/\/)/i.test(u)) { const im = document.createElement("img"); im.className = "chat-img"; im.src = u; el.appendChild(im); } });
       const foot = document.createElement("div"); foot.className = "msg-foot";
       if (role === "user") { const edit = document.createElement("button"); edit.className = "mini"; edit.textContent = "Tahrir"; edit.onclick = () => { inputEl.value = text; inputEl.focus(); }; foot.append(edit); }
       else if (!isErr) {
@@ -1050,13 +1063,8 @@
       }
 
       const userParts = [{ text: String(payload.message || "") }];
-      if (payload.imageData && /^data:image\/[^;]+;base64,/i.test(payload.imageData)) {
-        userParts.push({
-          inlineData: {
-            mimeType: payload.imageMime || "image/jpeg",
-            data: payload.imageData.split(",")[1]
-          }
-        });
+      for (const url of payload.images || []) {
+        userParts.push({ inlineData: { mimeType: "image/jpeg", data: url.split(",")[1] } });
       }
       contents.push({ role: "user", parts: userParts });
 
@@ -1126,8 +1134,8 @@
       const hit = cache.get(cacheKey);
 
       const historyPayload = ch.messages.slice(-vault.ctxCount).map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
-      ch.messages.push({ role: "user", text: promptText, imgUrl: attachment?.dataUrl || "" });
-      addBubble("user", promptText, false, attachment?.dataUrl || "");
+      ch.messages.push({ role: "user", text: promptText, imgUrl: attachment?.urls || "" });
+      addBubble("user", promptText, false, attachment?.urls || "");
 
       if (hit && Date.now() - hit.ts < CACHE_TTL_MS) {
         const r = formatToneResponse(hit.text, vault.persona);
@@ -1178,7 +1186,7 @@
               provider, model: m, message: promptText, system: sys,
               temperature: vault.temperature, top_p: vault.topP,
               max_tokens: op ? Math.max(vault.maxOutputTokens, OPERATOR_PERIMETER.maxOutputOverride) : vault.maxOutputTokens,
-              imageData: attachment?.dataUrl || "", imageMime: attachment?.mime || "",
+              images: attachment?.urls || [], imageData: attachment?.dataUrl || "", imageMime: attachment?.mime || "",
               history: historyPayload,
               premiumPerimeters: PREMIUM_AI_PROFILES,
               operatorPerimeter: op ? OPERATOR_PERIMETER : null,
@@ -1297,7 +1305,7 @@
       if (typedKey) vault.apiKeyEnc = packKey(typedKey);
       try {
         await callProxyChat({ provider: activeProvider(), model: normalizeModelName(elModel.value || vault.model), message: "hi", max_tokens: 16, messages: [{ role: "user", text: "hi" }] });
-        st.textContent = "OK — Gemini API ishlayapti.";
+        st.textContent = "OK — AI ishlayapti.";
       } catch (e) { st.textContent = `Xato: ${e.message}`; }
       finally { vault.apiKeyEnc = prevKey; }
     };
@@ -1347,8 +1355,8 @@
 
       const history = (p.history || []).filter(h => h.content);
       while (history[0]?.role === "assistant") history.shift();
-      const content = p.imageData
-        ? [{ type: "image", source: { type: "base64", media_type: p.imageMime || "image/jpeg", data: p.imageData.split(",")[1] } }, { type: "text", text: p.message }]
+      const content = p.images?.length
+        ? [...p.images.map(url => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: url.split(",")[1] } })), { type: "text", text: p.message }]
         : p.message;
       const model = String(p.model).startsWith("claude") ? p.model : "claude-haiku-5-5";
       const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -1402,7 +1410,8 @@
       cache.clear();
       renderChat();
       if (!msgs.length) chatEl.innerHTML = "";
-      sendPrompt(u.text, u.imgUrl?.startsWith("data:image") ? { dataUrl: u.imgUrl, mime: "image/jpeg", name: "rasm" } : null);
+      const urls = [].concat(u.imgUrl || []).filter(x => x.startsWith("data:image"));
+      sendPrompt(u.text, urls.length ? { urls, dataUrl: urls[0], mime: "image/jpeg", name: `${urls.length} ta rasm` } : null);
     };
 
     const form = document.getElementById("form"), oldSubmit = form.onsubmit;
@@ -1412,6 +1421,119 @@
     };
 
     if (session) { saveVault(); }
+  </script>
+  <script>
+    const AI_URL = "https://fancy-frog-5470.muhammadjonturabayev0.workers.dev/";
+    async function askWorker(body, signal) {
+      const res = await fetch(AI_URL, { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Server HTTP ${res.status}`);
+      return data;
+    }
+    const keyChat = callProxyChat;
+    callProxyChat = function (p, signal) {
+      const max_tokens = p.message === "hi" ? p.max_tokens : Math.max(4096, p.max_tokens || 0);
+      if (effectiveApiKey()) return keyChat({ ...p, max_tokens }, signal);
+      return askWorker({ type: "chat", message: p.message, history: p.history || [], system: p.system || PERSONAS.uzcreator, images: p.images || [] }, signal);
+    };
+
+    let recorder = null, live = false;
+    async function recordOnce() {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Bu ilovada mikrofon qo‘llanmaydi");
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+      catch { throw new Error("Mikrofonga ruxsat bering (telefon sozlamalari → ilova → ruxsatlar)"); }
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser();
+      await ac.resume(); ac.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize), chunks = [], start = Date.now();
+      let spoke = false, last = start;
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = e => chunks.push(e.data);
+      const done = new Promise(res => recorder.onstop = res);
+      recorder.start(); voiceBtn.classList.add("active-rec");
+      document.getElementById("statusText").textContent = "🎤 Eshityapman...";
+      const timer = setInterval(() => {
+        an.getByteTimeDomainData(buf);
+        const rms = Math.sqrt(buf.reduce((a, v) => a + ((v - 128) / 128) ** 2, 0) / buf.length), now = Date.now();
+        if (rms > 0.025) { spoke = true; last = now; }
+        if ((spoke && now - last > 1600) || (!spoke && now - start > 8000) || now - start > 30000) stopRec();
+      }, 100);
+      await done;
+      clearInterval(timer); stream.getTracks().forEach(t => t.stop()); ac.close();
+      voiceBtn.classList.remove("active-rec"); recorder = null;
+      return { blob: new Blob(chunks, { type: chunks[0]?.type }), spoke };
+    }
+    const stopRec = () => { if (recorder?.state === "recording") recorder.stop(); };
+    async function transcribe(blob) {
+      document.getElementById("statusText").textContent = "Matnga aylantirilmoqda...";
+      const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+      return (await askWorker({ type: "stt", audio: url.split(",")[1] })).text;
+    }
+    let micBusy = false;
+    voiceBtn.onclick = async () => {
+      if (recorder) return stopRec();
+      if (micBusy || live) return;
+      micBusy = true;
+      try {
+        const r = await recordOnce();
+        const t = r.spoke ? await transcribe(r.blob) : "";
+        if (t) { inputEl.value = `${inputEl.value} ${t}`.trim(); inputEl.dispatchEvent(new Event("input")); }
+        else showToast("Ovoz eshitilmadi");
+      } catch (e) { showToast(e.message); }
+      finally { micBusy = false; syncNetworkBadge(); }
+    };
+
+    async function speakLive(text) {
+      const clean = text.replace(/```[\s\S]*?```/g, " kod bloki ").replace(/[*#_`~]/g, "").slice(0, 3000);
+      loadTtsVoices();
+      if (!ttsVoices.length) {
+        await speakText(clean);
+        while (live && ttsAudio && !ttsAudio.ended) await new Promise(r => setTimeout(r, 300));
+        return;
+      }
+      const cfg = TTS_PROFILES[vault.voiceProfile] || TTS_PROFILES.female, voice = pickBrowserVoice(vault.voiceProfile);
+      for (const part of clean.match(/[\s\S]{1,180}(\s|$)|[\s\S]{1,180}/g) || []) {
+        if (!live) return;
+        await new Promise(res => {
+          const u = new SpeechSynthesisUtterance(part);
+          if (voice) { u.voice = voice; u.lang = voice.lang; }
+          u.pitch = cfg.pitch; u.rate = cfg.rate;
+          const t = setTimeout(res, 20000);
+          u.onend = u.onerror = () => { clearTimeout(t); res(); };
+          speechSynthesis.speak(u);
+        });
+      }
+    }
+    const liveBtn = document.getElementById("liveBtn");
+    function stopLive() {
+      live = false; stopRec(); stopSpeech();
+      liveBtn.textContent = "🎙 Jonli suhbat"; liveBtn.classList.remove("active");
+      syncNetworkBadge();
+    }
+    let looping = false;
+    liveBtn.onclick = async () => {
+      if (live) return stopLive();
+      if (looping || micBusy || isBusy) return showToast("Biroz kuting");
+      live = looping = true; liveBtn.textContent = "⏹ Suhbatni tugatish"; liveBtn.classList.add("active");
+      stopSpeech();
+      let silent = 0;
+      try {
+        while (live) {
+          const r = await recordOnce();
+          if (!live) break;
+          if (!r.spoke) { if (++silent >= 3) break; continue; }
+          silent = 0;
+          const t = await transcribe(r.blob);
+          if (!live || !t) continue;
+          const auto = vault.autoSpeak; vault.autoSpeak = false;
+          try { await sendPrompt(t, null); } finally { vault.autoSpeak = auto; }
+          const m = activeChat().messages.at(-1);
+          if (live && m?.role === "ai") { document.getElementById("statusText").textContent = "🔊 Gapiryapman..."; await speakLive(m.text); }
+        }
+      } catch (e) { showToast(e.message); }
+      finally { looping = false; stopLive(); }
+    };
+    document.getElementById("stopSpeakBtn").onclick = () => { if (live) stopLive(); else stopSpeech(); showToast("To‘xtatildi"); };
   </script>
 </body>
 </html>
