@@ -252,7 +252,7 @@
         <div class="field">
           <label>Rejim</label>
           <select id="imgEngine">
-            <option value="auto" selected>Auto (Proxy → Local AI)</option>
+            <option value="auto" selected>Auto (AI)</option>
             <option value="api">Faqat Proxy API</option>
             <option value="local_ai">UzCreator Local AI</option>
           </select>
@@ -340,6 +340,7 @@
             <option value="2" selected>2 ta (Tezkor)</option>
             <option value="3">3 ta</option>
             <option value="5">5 ta</option>
+            <option value="6">6 ta</option>
           </select>
         </div>
       </div>
@@ -358,8 +359,6 @@
       </div>
       <div class="chip-row" id="onlinePluginCatalog" style="margin-bottom:6px">
         <span style="font-size:11px;color:var(--muted)">Katalog:</span>
-        <button class="chip" data-pkg='{"name":"web_search","enabled":true,"rule":"Search current facts via proxy."}' type="button">+ Web Search</button>
-        <button class="chip" data-pkg='{"name":"code_runner","enabled":true,"rule":"Validate JS/JSON snippets."}' type="button">+ Code Runner</button>
         <button class="chip" data-pkg='{"name":"translator_uz_en","enabled":true,"rule":"IELTS Band 7+ translation helper."}' type="button">+ UZ→EN</button>
       </div>
       <div id="pluginList"></div>
@@ -456,19 +455,6 @@
     const CACHE_TTL_MS = 10 * 60 * 1000;
     const CACHE_MAX = 80;
     const today = () => new Date().toLocaleDateString("en-CA");
-
-    const PREMIUM_AI_PROFILES = Object.freeze({
-      gpt_5_pro:        { provider: "openai",    tier: "premium", temperature: 0.4, topP: 0.88, maxTokens: 1024, reasoning: "high",     cacheTtl: 600 },
-      claude_4_opus:    { provider: "claude",    tier: "premium", temperature: 0.3, topP: 0.85, maxTokens: 1200, reasoning: "deep",     cacheTtl: 600 },
-      gemini_35_flash:  { provider: "gemini",    tier: "premium", temperature: 0.5, topP: 0.90, maxTokens: 768,  reasoning: "fast",     cacheTtl: 900 },
-      deepseek_r1_pro:  { provider: "deepseek",  tier: "premium", temperature: 0.2, topP: 0.82, maxTokens: 1200, reasoning: "logic",    cacheTtl: 600 },
-      grok_4_turbo:     { provider: "xai",       tier: "premium", temperature: 0.7, topP: 0.92, maxTokens: 800,  reasoning: "realtime", cacheTtl: 300 },
-      perplexity_sonar: { provider: "perplexity",tier: "premium", temperature: 0.2, topP: 0.80, maxTokens: 700,  reasoning: "search",   cacheTtl: 180 },
-      mistral_large_p:  { provider: "mistral",   tier: "premium", temperature: 0.4, topP: 0.88, maxTokens: 768,  reasoning: "code",     cacheTtl: 600 },
-      cohere_cmd_r_p:   { provider: "cohere",    tier: "premium", temperature: 0.3, topP: 0.85, maxTokens: 768,  reasoning: "rag",      cacheTtl: 600 },
-      qwen_max_ultra:   { provider: "qwen",      tier: "premium", temperature: 0.4, topP: 0.90, maxTokens: 900,  reasoning: "multilang",cacheTtl: 600 },
-      llama_4_maverick: { provider: "meta",      tier: "premium", temperature: 0.5, topP: 0.90, maxTokens: 800,  reasoning: "balanced", cacheTtl: 600 }
-    });
 
     const OPERATOR_PERIMETER = Object.freeze({
       accountId: OPERATOR_ID,
@@ -793,7 +779,7 @@
       try {
         const slim = vault.chats.slice(0, 30).map(c => ({
           id: c.id, title: c.title,
-          messages: c.messages.slice(-40).map(m => ({ role: m.role, text: m.text, err: m.err, imgUrl: m.imgUrl && /^https?:\/\//i.test(m.imgUrl) ? m.imgUrl : "" }))
+          messages: c.messages.slice(-40).map(m => ({ imgRef: m.imgRef, role: m.role, text: m.text, err: m.err, imgUrl: m.imgUrl && /^https?:\/\//i.test(m.imgUrl) ? m.imgUrl : "" }))
         }));
         storageSet(vaultKey(), JSON.stringify({ ...vault, tokenLimit: op ? TOKEN_CAP : vault.tokenLimit, chats: slim }));
       } catch {}
@@ -962,7 +948,7 @@
     function renderChat(filter = "") {
       const ch = activeChat(); chatEl.innerHTML = ""; const q = filter.trim().toLowerCase();
       const list = q ? ch.messages.filter(m => String(m.text || "").toLowerCase().includes(q)) : ch.messages;
-      if (!list.length) { addBubble("ai", "Tayyor. Shaffof Glass Studio, 3 ovozli TTS, rasm tahlili va 10 ta premium funksiya faol."); return; }
+      if (!list.length) { addBubble("ai", "Tayyor. Shaffof Glass Studio, 3 ovozli TTS, rasm tahlili faol."); return; }
       const frag = document.createDocumentFragment();
       list.forEach(m => frag.appendChild(createBubble(m.role, m.text, m.err, m.imgUrl).el));
       chatEl.appendChild(frag);
@@ -1192,7 +1178,6 @@
               max_tokens: op ? Math.max(vault.maxOutputTokens, OPERATOR_PERIMETER.maxOutputOverride) : vault.maxOutputTokens,
               images: attachment?.urls || [], imageData: attachment?.dataUrl || "", imageMime: attachment?.mime || "",
               history: historyPayload,
-              premiumPerimeters: PREMIUM_AI_PROFILES,
               operatorPerimeter: op ? OPERATOR_PERIMETER : null,
               messages: ch.messages.slice(-vault.ctxCount).map(x => ({ role: x.role === "user" ? "user" : "model", text: x.text }))
             }, activeController.signal);
@@ -1386,8 +1371,7 @@
           show(out.url);
           return out;
         } catch (e) {
-          if (engine === "api") throw e;
-          showToast("API rasm bermadi: " + e.message);
+          throw e;
         } finally { clearTimeout(tm); }
       }
       imgCanvas.width = w; imgCanvas.height = h;
@@ -1605,6 +1589,48 @@
     document.getElementById("spellBtn").onclick = () => askAboutInput("Quyidagi matnning imlo va grammatik xatolarini to‘g‘rila, ma’nosini o‘zgartirma. Tuzatilgan matnni ber:");
     document.getElementById("ieltsBtn").onclick = () => askAboutInput("IELTS examiner sifatida quyidagi inglizcha matnni bahola: taxminiy band, asosiy xatolar va yaxshilangan variant. Izohni o‘zbekcha yoz:");
     if (session) renderChat();
+  </script>
+  <script>
+    const imgDB = new Promise((res, rej) => { const q = indexedDB.open("uzc_images", 1); q.onupgradeneeded = () => q.result.createObjectStore("i"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    const idb = async (mode, fn) => { const db = await imgDB; return new Promise((res, rej) => { const tx = db.transaction("i", mode), r = fn(tx.objectStore("i")); tx.oncomplete = () => res(r.result); tx.onerror = tx.onabort = () => rej(tx.error); }); };
+    const saveWithImages = saveVault;
+    saveVault = function () {
+      for (const c of vault.chats) for (const m of c.messages) {
+        const urls = [].concat(m.imgUrl || []).filter(u => u.startsWith("data:image"));
+        if (urls.length && !m.imgRef) {
+          m.imgRef = `${vaultKey()}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+          idb("readwrite", st => st.put(urls, m.imgRef)).catch(() => showToast("Rasm saqlanmadi: xotira to‘lgan"));
+        }
+      }
+      saveWithImages();
+    };
+    async function loadImages() {
+      const v = vault, prefix = vaultKey() + ":", used = new Set();
+      try {
+        for (const c of v.chats) for (const m of c.messages) {
+          if (!m.imgRef) continue;
+          used.add(m.imgRef);
+          if (![].concat(m.imgUrl || []).join("")) m.imgUrl = (await idb("readonly", st => st.get(m.imgRef))) || "";
+        }
+        const keys = await idb("readonly", st => st.getAllKeys());
+        for (const k of keys) if (k.startsWith(prefix) && !used.has(k) && !v.chats.some(c => c.messages.some(m => m.imgRef === k))) await idb("readwrite", st => st.delete(k));
+        if (v === vault && used.size) renderChat();
+      } catch {}
+    }
+    function upgradeVault() {
+      if (!vault.ctxV) { vault.ctxCount = 6; vault.ctxV = 1; }
+      vault.plugins = vault.plugins.filter(p => !["web_search", "code_runner"].includes(p.name));
+      document.getElementById("ctxCountSelect").value = String(vault.ctxCount);
+      saveVault(); loadImages();
+    }
+    const baseSession = applySession;
+    applySession = function () { baseSession(); if (session) upgradeVault(); };
+    const limitedSend = sendPrompt;
+    sendPrompt = function (text, attachment) {
+      if (!isOperator() && vault.usedTokens >= vault.tokenLimit) { showToast("Kunlik limit tugadi. Ertaga urinib ko‘ring."); return Promise.resolve(); }
+      return limitedSend(text, attachment);
+    };
+    if (session) upgradeVault();
   </script>
 </body>
 </html>
