@@ -394,6 +394,7 @@
         <button class="chip" data-tpl="code">💻 Kod</button>
         <button class="chip" data-tpl="summary">📝 Xulosa</button>
         <button class="chip" id="regenBtn" type="button">↻ Qayta</button>
+        <button class="chip" id="videoBtn" type="button">🎬 Video klip</button>
         <button class="chip" id="spellBtn" type="button">✅ Imlo</button>
         <button class="chip" id="ieltsBtn" type="button">🎓 IELTS tekshiruv</button>
         <button class="chip" id="liveBtn" type="button">🎙 Jonli suhbat</button>
@@ -1511,8 +1512,7 @@
         await ended;
       } catch (e) {
         if (seq !== ttsSeq) return;
-        showToast("O‘zbekcha ovoz ishlamadi: " + e.message.slice(0, 80));
-        await basicSpeak(raw, voice);
+                await basicSpeak(raw, voice);
       }
     };
     speakLive = text => speakText(text);
@@ -1622,6 +1622,128 @@
       pre.after(btn, out);
     })).observe(chatEl, { childList: true, subtree: true });
     if (session) renderChat();
+  </script>
+  <div id="liveScreen" style="display:none;position:fixed;inset:0;z-index:150;background:linear-gradient(160deg,var(--bg),var(--bg-2));flex-direction:column;align-items:center;justify-content:center;gap:18px">
+    <strong style="font-size:20px">UzCreator AI · Jonli</strong>
+    <button id="liveOrb" type="button" aria-label="Javobni to‘xtatib gapirish" style="width:150px;height:150px;border-radius:50%;border:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#bae6fd,var(--accent),#1e3a8a);box-shadow:0 0 60px var(--accent)"></button>
+    <div id="liveStatus" style="color:var(--muted)"></div>
+    <small style="color:var(--muted)">Javobni bo‘lish uchun doirani bosing</small>
+    <button class="btn danger" id="liveEnd" type="button">Suhbatni tugatish</button>
+  </div>
+  <script>
+    // live screen
+    const liveScreen = document.getElementById("liveScreen"), orb = document.getElementById("liveOrb");
+    new MutationObserver(() => liveScreen.style.display = liveBtn.classList.contains("active") ? "flex" : "none").observe(liveBtn, { attributes: true, attributeFilter: ["class"] });
+    new MutationObserver(() => document.getElementById("liveStatus").textContent = document.getElementById("statusText").textContent).observe(document.getElementById("statusText"), { childList: true });
+    orb.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }], { duration: 900, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
+    orb.onclick = () => stopSpeech();
+    document.getElementById("liveEnd").onclick = () => stopLive();
+
+    // phone Uzbek voice first, cached cloud voice second
+    const cloudSpeak = speakText;
+    speakText = async function (raw, voice = vault.voiceProfile) {
+      loadTtsVoices();
+      const uz = ttsVoices.find(v => /^uz/i.test(v.lang));
+      if (!uz) return cloudSpeak(raw, voice);
+      stopSpeech();
+      const seq = ttsSeq, cfg = TTS_PROFILES[normalizeVoiceKey(voice)];
+      for (const part of String(raw || "").replace(/[*#_`~]/g, "").slice(0, 3000).match(/[\s\S]{1,180}(\s|$)|[\s\S]{1,180}/g) || []) {
+        if (seq !== ttsSeq) return;
+        await new Promise(res => {
+          const u = new SpeechSynthesisUtterance(part);
+          u.voice = uz; u.lang = uz.lang; u.pitch = cfg.pitch; u.rate = cfg.rate;
+          u.onend = u.onerror = res; setTimeout(res, 20000);
+          speechSynthesis.speak(u);
+        });
+      }
+    };
+    const rawVoice = fetchVoice;
+    fetchVoice = async function (text, voice) {
+      const key = "tts:" + voice + ":" + text;
+      const saved = await idb("readonly", st => st.get(key)).catch(() => null);
+      if (saved) return saved;
+      const audio = await rawVoice(text, voice);
+      idb("readwrite", st => st.put(audio, key)).catch(() => {});
+      return audio;
+    };
+
+    // weather + plugin rules
+    async function weatherNote(text) {
+      const cities = { toshkent: "Tashkent", samarqand: "Samarkand", buxoro: "Bukhara", andijon: "Andijan", "farg": "Fergana", namangan: "Namangan", nukus: "Nukus", qarshi: "Qarshi", navoiy: "Navoiy", jizzax: "Jizzakh", guliston: "Guliston", termiz: "Termez", urganch: "Urgench", xiva: "Khiva", "qo‘qon": "Kokand", "qo'qon": "Kokand" };
+      const low = text.toLowerCase(), hit = Object.keys(cities).find(k => low.includes(k));
+      const other = low.match(/([\p{L}‘’']{3,}?)(?:da|dagi)(?![\p{L}])/u);
+      const name = hit ? cities[hit] : other && !/hozir|bugun|ertaga|qayer/.test(other[1]) ? other[1] : "Tashkent";
+      const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(name)}`)).json();
+      const c = g.results?.[0]; if (!c) throw new Error("shahar topilmadi");
+      const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`)).json();
+      return `[Open-Meteo ob-havo ma’lumoti, shahar: ${c.name}. weather_code WMO kodi, harorat °C, shamol km/soat: ${JSON.stringify({ current: w.current, daily: w.daily })}. Shu ma’lumot asosida o‘zbekcha javob ber va shahar nomini ayt.]`;
+    }
+    const plainChat = callProxyChat;
+    callProxyChat = async function (p, signal) {
+      let message = p.message, system = p.system || PERSONAS.uzcreator;
+      if (/ob[\s-]?havo|harorat|havo qanday|погода|weather/i.test(message)) {
+        try { message += "\n\n" + await weatherNote(message); } catch { message += "\n\n[Ob-havo xizmatiga ulanib bo‘lmadi.]"; }
+      }
+      if (!effectiveApiKey()) {
+        const rules = vault.plugins.filter(x => x.enabled).map(x => `${x.name}: ${x.rule}`).join("; ");
+        system += " Qo‘shimcha ko‘rsatmalar: " + rules;
+      }
+      return plainChat({ ...p, message, system }, signal);
+    };
+
+    // plugins: GitHub links, single object, or "name: instruction"
+    fetchPluginUrl = async function (input) {
+      try {
+        let list;
+        if (/^https:\/\//i.test(input)) {
+          const url = input.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/blob\//, "https://raw.githubusercontent.com/$1/");
+          const res = await fetch(url); if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json(); list = data.plugins || [].concat(data);
+        } else {
+          const m = input.match(/^([^:]{2,40}):\s*(.{3,})$/);
+          if (!m) return showToast("URL yoki «nom: ko‘rsatma» yozing");
+          list = [{ name: m[1].trim(), rule: m[2].trim() }];
+        }
+        list = list.filter(x => x?.name); if (!list.length) throw new Error("Plugin topilmadi");
+        mergePlugins(list); pluginUrlInput.value = ""; showToast(`${list.length} ta plugin qo‘shildi`);
+      } catch (e) { showToast("Xato: " + e.message); }
+    };
+    document.getElementById("addPluginBtn").onclick = () => fetchPluginUrl(pluginUrlInput.value.trim());
+    pluginUrlInput.placeholder = "https://...json yoki nom: ko‘rsatma";
+
+    // video clip from an AI image
+    document.getElementById("videoBtn").onclick = async () => {
+      const prompt = inputEl.value.trim();
+      if (!prompt) return showToast("Avval nima haqida ekanini yozing");
+      if (isBusy) return showToast("Javobni kuting");
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return showToast("Bu ilovada video yasab bo‘lmaydi");
+      inputEl.value = ""; document.querySelector('.tab[data-mode="chat"]').click(); setBusyState(true);
+      addBubble("user", prompt);
+      const note = addBubble("ai", "Video klip tayyorlanmoqda (taxminan 15 soniya)...");
+      try {
+        const { url } = await createImage(prompt, "api", "1280x720");
+        const img = new Image(); img.src = url; await img.decode();
+        const cv = document.createElement("canvas"); cv.width = 720; cv.height = 720;
+        const cx = cv.getContext("2d"), rec = new MediaRecorder(cv.captureStream(30)), parts = [];
+        rec.ondataavailable = e => parts.push(e.data);
+        const done = new Promise(res => rec.onstop = res), start = performance.now();
+        rec.start();
+        await new Promise(res => {
+          const tick = setInterval(() => {
+            const t = Math.min(1, (performance.now() - start) / 6000), z = 1 + 0.25 * t, side = Math.min(img.width, img.height) / z;
+            cx.drawImage(img, (img.width - side) * t, (img.height - side) / 2, side, side, 0, 0, 720, 720);
+            if (t === 1) { clearInterval(tick); res(); }
+          }, 33);
+        });
+        rec.stop(); await done;
+        const src = URL.createObjectURL(new Blob(parts, { type: parts[0].type }));
+        const v = document.createElement("video"); v.src = src; v.controls = v.loop = v.muted = v.autoplay = v.playsInline = true; v.className = "chat-img";
+        const a = document.createElement("a"); a.href = src; a.download = "uzcreator.webm"; a.className = "mini"; a.textContent = "⬇ Videoni yuklab olish";
+        note.querySelector(".md-p").textContent = "Video klip tayyor (rasm asosida, ovozsiz).";
+        note.append(v, a);
+      } catch (e) { note.querySelector(".md-p").textContent = "Video yasalmadi: " + e.message; }
+      finally { setBusyState(false); syncNetworkBadge(); }
+    };
   </script>
 </body>
 </html>
