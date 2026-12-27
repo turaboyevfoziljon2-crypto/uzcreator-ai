@@ -1881,9 +1881,11 @@
       let tts;
       onmessage = async ({ data }) => {
         try {
-          tts ||= await pipeline("text-to-speech", "davron112/mms-tts-uzb-cyrl-onnx", { dtype: "fp32", progress_callback: p => p.status === "progress" && postMessage({ progress: Math.round(p.progress) }) });
-          const all = []; let rate = 16000;
-          for (const part of data.parts) { const o = await tts(part); all.push(...o.audio); rate = o.sampling_rate; }
+          if (!tts) postMessage({ stage: "Model tayyorlanmoqda..." });
+          tts ||= await pipeline("text-to-speech", "davron112/mms-tts-uzb-cyrl-onnx", { dtype: "fp32", progress_callback: p => p.status === "progress" && String(p.file).endsWith(".onnx") && postMessage({ progress: Math.round(p.progress) }) });
+          let all = [], rate = 16000;
+          postMessage({ stage: "Ovoz yaratilmoqda..." });
+          for (const part of data.parts) { const o = await tts(part); all = all.concat(Array.from(o.audio)); rate = o.sampling_rate; }
           postMessage({ id: data.id, audio: Float32Array.from(all), rate });
         } catch (e) { tts = null; postMessage({ id: data.id, error: String(e.message || e) }); }
       };`;
@@ -1893,14 +1895,24 @@
       if (!mmsWorker) {
         mmsWorker = new Worker(URL.createObjectURL(new Blob([MMS_CODE], { type: "text/javascript" })), { type: "module" });
         mmsWorker.onmessage = ({ data }) => {
-          if ("progress" in data) return mmsBtn.textContent = `📥 Yuklanmoqda: ${data.progress}%`;
+          if ("progress" in data) return mmsBtn.textContent = data.progress < 100 ? `📥 Yuklanmoqda: ${data.progress}%` : "⏳ Model ishga tushirilmoqda...";
+          if (data.stage) return mmsBtn.textContent = "⏳ " + data.stage;
           const w = mmsWaiting.get(data.id); mmsWaiting.delete(data.id);
           if (w) data.error ? w.rej(new Error(data.error)) : w.res(data);
         };
         mmsWorker.onerror = () => { mmsWaiting.forEach(w => w.rej(new Error("MMS kutubxonasi yuklanmadi"))); mmsWaiting.clear(); mmsWorker = null; };
       }
-      return new Promise((res, rej) => { mmsWaiting.set(++mmsId, { res, rej }); mmsWorker.postMessage({ id: mmsId, parts }); });
+      return new Promise((res, rej) => {
+        const id = ++mmsId;
+        const timer = setTimeout(() => {
+          const stage = mmsBtn.textContent; mmsWorker?.terminate(); mmsWorker = null;
+          mmsWaiting.forEach(w => w.rej(new Error("3 daqiqada tugamadi: " + stage))); mmsWaiting.clear();
+        }, 180000);
+        mmsWaiting.set(id, { res: d => { clearTimeout(timer); mmsReadyText(); res(d); }, rej: e => { clearTimeout(timer); rej(e); } });
+        mmsWorker.postMessage({ id, parts });
+      });
     }
+    function mmsReadyText() { if (localStorage.getItem("uzc_mms") === "1") mmsBtn.textContent = "✅ MMS ovozi yoqilgan"; }
     function uzNumber(n) {
       const ones = ["", "bir", "ikki", "uch", "to‘rt", "besh", "olti", "yetti", "sakkiz", "to‘qqiz"], tens = ["", "o‘n", "yigirma", "o‘ttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "to‘qson"];
       if (n === 0) return "nol";
@@ -1952,7 +1964,7 @@
         const audio = await mmsVoice("Salom, men UzCreator AI man.", vault.voiceProfile);
         localStorage.setItem("uzc_mms", "1"); mmsReady();
         if (auto === true) showToast("MMS ovozi yoqildi"); else { stopSpeech(); ttsAudio = new Audio("data:audio/wav;base64," + audio); ttsAudio.play().catch(() => showToast("Tayyor. 🔊 tugmasini bosing.")); }
-      } catch (e) { mmsBtn.textContent = "📥 MMS ovozini yuklash (100+ MB)"; if (auto !== true) showToast("MMS yuklanmadi: " + e.message.slice(0, 90)); }
+      } catch (e) { mmsBtn.textContent = "📥 MMS ovozini yuklash (100+ MB)"; mmsBtn.textContent = "⚠️ " + e.message.slice(0, 90) + " (qayta urinish)"; }
       finally { mmsBtn.disabled = false; }
     };
   </script>
