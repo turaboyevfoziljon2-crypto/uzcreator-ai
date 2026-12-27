@@ -2067,5 +2067,19 @@
     };
     PERSONAS.uzcreator += " Bu ilova telefonda buyruq bajara oladi: «telegramni och», «youtubeni och», «youtubeda ... qidir», «onamga qo‘ng‘iroq qil», «onamga sms yoz: ...», «... ga yo‘l ko‘rsat», «ertaga 9 da eslat». Foydalanuvchi boshqacha yozib amal so‘rasa, mos buyruqni aynan shu ko‘rinishda taklif qil; ro‘yxatda yo‘q amal hozircha qo‘llanmasligini ayt. Amalni o‘zing bajardim dema.";
   </script>
+  <script>
+    // inside the Android app: native voice and opening any installed app by name
+    const webSpeak = speakText;
+    speakText = async function (raw, voice) {
+      await webSpeak(raw, voice);
+      while (window.AndroidTTS?.isSpeaking()) await new Promise(r => setTimeout(r, 300));
+    };
+    const appSend = sendPrompt;
+    sendPrompt = function (text, attachment) {
+      const m = !attachment && text && !isBusy && window.AndroidApps && tidy(text).match(/^(.{3,30}?)(?:ni)?\s+(?:ilovasini\s+|dasturini\s+)?(?:och|ishga tushir)(?:ing)?$/i);
+      if (m && window.AndroidApps.open(m[1])) { say(text, `${m[1]} ochilyapti.`); return Promise.resolve(); }
+      return appSend(text, attachment);
+    };
+  </script>
 </body>
 </html>
