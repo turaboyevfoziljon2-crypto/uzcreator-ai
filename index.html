@@ -412,6 +412,7 @@
         <button class="chip" id="videoBtn" type="button">🎬 Video klip</button>
         <button class="chip" id="spellBtn" type="button">✅ Imlo</button>
         <button class="chip" id="ieltsBtn" type="button">🎓 IELTS tekshiruv</button>
+        <button class="chip" id="wakeBtn" type="button">👂 Hey AI: OFF</button>
         <button class="chip" id="liveBtn" type="button">🎙 Jonli suhbat</button>
         <button class="chip" id="clearChatBtn" type="button">Tozalash</button>
         <span id="statusText" style="font-size:10.5px;color:var(--muted)">Chat rejimi faol</span>
@@ -1915,6 +1916,156 @@
     const useAlt = p => altModel.value === "gpt-oss" && !p.images?.length;
     try { altModel.value = localStorage.getItem("uzc_model") || ""; } catch {}
     altModel.onchange = () => { localStorage.setItem("uzc_model", altModel.value); cache.clear(); showToast(altModel.value ? "GPT-OSS tanlandi" : "Asosiy model tanlandi"); };
+  </script>
+  <script>
+    // direct commands: run immediately, no AI call; contacts stay on this device
+    let openOut = url => { location.href = url; };
+    const contactKey = () => vaultKey() + ":contacts";
+    const contacts = () => { try { return JSON.parse(localStorage.getItem(contactKey())) || {}; } catch { return {}; } };
+    function findNumber(who) {
+      const w = who.toLowerCase().trim();
+      if (/^\+?[\d\s()-]{3,}$/.test(w)) return w.replace(/[^\d+]/g, "");
+      const c = contacts();
+      return c[w] || c[w.replace(/(ga|ka|qa)$/, "").trim()] || "";
+    }
+    function parseCommand(raw) {
+      const t = raw.replace(/[`’‘ʻʼ]/g, "'").trim().replace(/[.!]+$/, "");
+      let m;
+      if ((m = t.match(/^kontakt\s*:?\s*(.+?)\s+(\+?[\d\s()-]{7,})$/i))) return { save: [m[1].toLowerCase(), m[2].replace(/[^\d+]/g, "")] };
+      if ((m = t.match(/^(.+?)\s*(?:ga|ka|qa)?\s+(?:qo'ng'iroq|telefon)\s+qil(?:ing)?$/i))) return { who: m[1], url: n => `tel:${n}`, done: "Qo‘ng‘iroq oynasi ochildi" };
+      if ((m = t.match(/^(.+?)\s*(?:ga|ka|qa)?\s+sms\s+(?:yoz|yubor)(?:ing)?(?![a-z'])\s*:?\s*(.*)$/i))) return { who: m[1], url: n => `sms:${n}?body=${encodeURIComponent(m[2])}`, done: "SMS oynasi ochildi" };
+      if ((m = t.match(/^telegram(?:da|dan)?\s+(?:ulash|yubor|yoz)(?:ing)?\s*:?\s+(.+)$/i))) return { link: `https://t.me/share/url?url=&text=${encodeURIComponent(m[1])}`, done: "Telegram ochildi" };
+      if ((m = t.match(/^xarita(?:da|dan)\s+(.+?)(?:ni)?\s+(?:ko'rsat|top|och)(?:ing)?$/i))) return { link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m[1])}`, done: "Xarita ochildi" };
+      if ((m = t.match(/^(.+?)\s*(?:ga|ka|qa|gacha)\s+yo'l(?:ni)?\s+ko'rsat(?:ing)?$/i))) return { link: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(m[1])}`, done: "Yo‘l xaritada ochildi" };
+      return null;
+    }
+    const commandSend = sendPrompt;
+    sendPrompt = function (text, attachment) {
+      const cmd = !attachment && text ? parseCommand(text) : null;
+      if (!cmd || isBusy) return commandSend(text, attachment);
+      const finish = (reply, url) => {
+        activeChat().messages.push({ role: "user", text }, { role: "ai", text: reply }); saveVault();
+        addBubble("user", text);
+        const bubble = addBubble("ai", reply);
+        if (url) {
+          // fallback in case the browser blocks automatic opening (e.g. live voice mode)
+          const a = document.createElement("a"); a.href = url; a.className = "mini"; a.textContent = "Ochilmadimi? Bosing";
+          bubble.appendChild(a); openOut(url);
+        }
+        return Promise.resolve();
+      };
+      if (cmd.save) { const c = contacts(); c[cmd.save[0]] = cmd.save[1]; localStorage.setItem(contactKey(), JSON.stringify(c)); return finish(`Saqlandi: ${cmd.save[0]}.`); }
+      if (cmd.link) return finish(cmd.done + ".", cmd.link);
+      const number = findNumber(cmd.who);
+      if (!number) return finish(`«${cmd.who}» raqamini bilmayman. Avval yozing: kontakt: ${cmd.who} +998901234567`);
+      return finish(cmd.done + ".", cmd.url(number));
+    };
+  </script>
+  <script>
+    const norm = t => t.replace(/[`’‘ʻʼ]/g, "'").trim().replace(/[.!?]+$/, "");
+    function say(userText, reply, img) {
+      activeChat().messages.push({ role: "user", text: userText }, { role: "ai", text: reply, imgUrl: img || "" }); saveVault();
+      addBubble("user", userText); addBubble("ai", reply, false, img || "");
+    }
+    // "Registon qayerda?" opens the map
+    const baseParse = parseCommand;
+    parseCommand = function (raw) {
+      const cmd = baseParse(raw); if (cmd) return cmd;
+      const m = norm(raw).match(/^(.{3,40}?)\s+qayerda(?:\s+joylashgan)?$/i);
+      if (!m || /\b(men\w*|sen\w*|siz\w*|bu|u|nima|kim)\b|(im|ing|ingiz)$/i.test(m[1])) return null;
+      return { link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m[1])}`, done: "Xarita ochildi" };
+    };
+    // reminders: calendar file + an alert while the page stays open
+    function parseReminder(raw, now = new Date()) {
+      const t = norm(raw); let m, when = new Date(now);
+      if (!/eslat/i.test(t)) return null;
+      if ((m = t.match(/(\d{1,3})\s*(daqiqa|minut|soat)(?:dan)?\s+(?:keyin|so'ng)/i))) when = new Date(now.getTime() + m[1] * (m[2].toLowerCase() === "soat" ? 36e5 : 6e4));
+      else if ((m = t.match(/(?:soat\s+)?\b([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(?:da|ga)\b/i))) {
+        when.setHours(+m[1], +(m[2] || 0), 0, 0);
+        if (/ertaga/i.test(t)) when.setDate(when.getDate() + 1); else if (when <= now) when.setDate(when.getDate() + 1);
+      } else return null;
+      const what = t.replace(m[0], " ").replace(/\b(bugun|ertaga|menga|soat)\b|eslat(ib)?(ing)?(\s+(qo'y|yubor)(ing)?)?/gi, " ").replace(/[:,]/g, " ").replace(/\s+/g, " ").trim();
+      return { when, what: what || "Eslatma" };
+    }
+    function setReminder(text, r) {
+      const f = d => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
+      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//UzCreator//UZ", "BEGIN:VEVENT", `UID:${Date.now()}@uzcreator`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(r.when)}`, `SUMMARY:${r.what.replace(/[\\;,]/g, " ")}`, "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:Eslatma", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      downloadBlob(ics, "eslatma.ics", "text/calendar");
+      const wait = r.when - Date.now();
+      if (wait < 2e9) setTimeout(() => { showToast("⏰ " + r.what); addBubble("ai", "⏰ Eslatma: " + r.what); speakText("Eslatma: " + r.what); }, wait);
+      say(text, `Eslatma: ${r.what} — ${r.when.toLocaleString("uz-UZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}. Telefon yopiq bo‘lsa ham jiringlashi uchun yuklangan eslatma.ics faylini ochib, kalendarga saqlang.`);
+    }
+    // "Amir Temur haqida", "Navoiy kim?": short Wikipedia answer with a picture
+    async function wikiAnswer(name) {
+      const found = await (await fetch(`https://uz.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search=${encodeURIComponent(name)}`)).json();
+      if (!found[1]?.[0]) return null;
+      const p = await (await fetch(`https://uz.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(found[1][0])}`)).json();
+      if (!p.extract) return null;
+      return { text: `**${p.title}**\n${p.extract.slice(0, 600)}\n\nManba: ${p.content_urls?.desktop?.page || "uz.wikipedia.org"}`, img: p.thumbnail?.source };
+    }
+    const skillSend = sendPrompt;
+    sendPrompt = function (text, attachment) {
+      if (!text || attachment || isBusy) return skillSend(text, attachment);
+      const reminder = parseReminder(text);
+      if (reminder) { setReminder(text, reminder); return Promise.resolve(); }
+      const m = norm(text).match(/^(.{3,40}?)\s+(?:haqida(?:\s+ma'lumot)?(?:\s+(?:ber|ayt|aytib ber))?(?:ing)?|kim(?:dir|\s+bo'lgan)?)$/i);
+      if (!m || /\b(men\w*|sen\w*|siz\w*|bu|u)\b/i.test(m[1])) return skillSend(text, attachment);
+      return wikiAnswer(m[1]).catch(() => null).then(w => w ? say(text, w.text, w.img) : skillSend(text, attachment));
+    };
+    // wake word, only while this page is open and visible
+    const wakeBtn = document.getElementById("wakeBtn"), Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let wakeOn = false, wakeRec = null, awaiting = 0;
+    const WAKE = /^.*?(?:\b(?:hey|hay|ey|hei)\s*(?:ai|ay|a i|ei ai)\b|uz\s*creator|хей\s*ай|эй\s*ай)[,.!?]?\s*/i;
+    const occupied = () => isBusy || live || recorder || document.hidden || (ttsAudio && !ttsAudio.ended && !ttsAudio.paused) || window.speechSynthesis?.speaking;
+    function listen() {
+      if (!wakeOn) return;
+      if (occupied()) return setTimeout(listen, 1000);
+      wakeRec = new Rec(); wakeRec.lang = "uz-UZ"; wakeRec.continuous = true;
+      wakeRec.onresult = e => {
+        const heard = e.results[e.results.length - 1][0].transcript.trim();
+        let command = "";
+        if (WAKE.test(heard)) command = heard.replace(WAKE, "");
+        else if (Date.now() < awaiting) command = heard;
+        else return;
+        wakeRec.stop();
+        if (command) { awaiting = 0; sendPrompt(command, null)?.then(() => { const last = activeChat().messages.at(-1); if (last?.role === "ai") speakText(last.text); }); }
+        else { awaiting = Date.now() + 10000; showToast("Ha, eshitaman"); speakText("Ha"); }
+      };
+      wakeRec.onerror = e => { if (["not-allowed", "service-not-allowed", "language-not-supported"].includes(e.error)) { setWake(false); showToast("Bu brauzerda tinglab bo‘lmadi: " + e.error); } };
+      wakeRec.onend = () => setTimeout(listen, 600);
+      try { wakeRec.start(); } catch { setTimeout(listen, 1500); }
+    }
+    function setWake(on) {
+      wakeOn = on; wakeBtn.textContent = `👂 Hey AI: ${on ? "ON" : "OFF"}`; wakeBtn.classList.toggle("active", on);
+      if (on) listen(); else try { wakeRec?.abort(); } catch {}
+    }
+    wakeBtn.onclick = () => { if (!Rec) return showToast("Bu brauzer yoki APK ovozni tinglay olmaydi"); setWake(!wakeOn); };
+    // other mic features need the microphone to themselves
+    for (const el of [voiceBtn, liveBtn]) el.addEventListener("click", () => { try { wakeRec?.abort(); } catch {} }, true);
+  </script>
+  <script>
+    const APPS = {
+      "telegram": "tg://resolve", "youtube": "https://www.youtube.com/", "yutub": "https://www.youtube.com/", "yutube": "https://www.youtube.com/",
+      "instagram": "https://www.instagram.com/", "instagramm": "https://www.instagram.com/", "whatsapp": "https://wa.me/", "vatsap": "https://wa.me/",
+      "facebook": "https://www.facebook.com/", "tiktok": "https://www.tiktok.com/", "google": "https://www.google.com/", "gmail": "https://mail.google.com/",
+      "xarita": "https://www.google.com/maps", "telefon": "tel:", "sms": "sms:"
+    };
+    const tidy = raw => raw.replace(/[`’‘ʻʼ]/g, "'").trim().replace(/[.!?,]+$/, "")
+      .replace(/^(?:(?:hey|hay|ey)\s*(?:ai|ay)|uz\s*creator)[,.!]?\s*/i, "")
+      .replace(/\b(?:iltimos|menga|qani)\b[,]?\s*/gi, "")
+      .replace(/\b(och|yoq|qil|yoz|yubor|qidir|top|ko'rsat|qo'y)(?:ib|ab|ib)\s+(?:ber|qo'y|yubor)(?:ing)?$/i, "$1")
+      .replace(/\boching$/i, "och").trim();
+    const wider = parseCommand;
+    parseCommand = function (raw) {
+      const t = tidy(raw); let m;
+      if ((m = t.match(/^([a-z']+?)(?:ni|ga)?\s+(?:ilovasini\s+|dasturini\s+)?(?:och|ishga tushir|kir)(?:ing)?$/i)) && APPS[m[1].toLowerCase()])
+        return { link: APPS[m[1].toLowerCase()], done: `${m[1]} ochilyapti` };
+      if (/^telegram(?:dagi|da)?\s+(?:profil\w*|sozlama\w*)(?:ni)?\s+och$/i.test(t)) return { link: "tg://settings", done: "Telegram sozlamalari ochilyapti" };
+      if ((m = t.match(/^(youtube|yutub|yutube|google)(?:'?da|dan)\s+(.+?)(?:ni)?\s+(?:qidir|top|qo'y|och|ko'rsat)(?:ing)?$/i)))
+        return { link: (/google/i.test(m[1]) ? "https://www.google.com/search?q=" : "https://www.youtube.com/results?search_query=") + encodeURIComponent(m[2]), done: "Qidiruv ochilyapti" };
+      return wider(t);
+    };
+    PERSONAS.uzcreator += " Bu ilova telefonda buyruq bajara oladi: «telegramni och», «youtubeni och», «youtubeda ... qidir», «onamga qo‘ng‘iroq qil», «onamga sms yoz: ...», «... ga yo‘l ko‘rsat», «ertaga 9 da eslat». Foydalanuvchi boshqacha yozib amal so‘rasa, mos buyruqni aynan shu ko‘rinishda taklif qil; ro‘yxatda yo‘q amal hozircha qo‘llanmasligini ayt. Amalni o‘zing bajardim dema.";
   </script>
 </body>
 </html>
