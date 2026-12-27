@@ -303,8 +303,6 @@
           <button class="chip" data-voice="male" type="button">🧔 Erkak</button>
           <button class="chip active" data-voice="female" type="button">👩 Ayol</button>
           <button class="chip" id="autoSpeakToggle" type="button">Avto o‘qish: OFF</button>
-          <button class="chip" id="mmsBtn" type="button">📥 MMS ovozini yuklash (100+ MB)</button>
-          <button class="chip" id="mmsTestBtn" type="button">🔊 MMS ovozini sinash</button>
           <button class="chip" id="snowToggleBtn" type="button">❄ Qor: ON</button>
         </div>
       </div>
@@ -372,6 +370,14 @@
         <textarea id="memoryInput" rows="3" maxlength="800" style="width:100%" placeholder="Masalan: Ismim Ali. IELTS ga tayyorlanaman."></textarea>
         <button class="btn primary" id="memorySave" type="button">Xotirani saqlash</button>
         <button class="btn danger" id="memoryClear" type="button">Xotirani o‘chirish</button>
+      </div>
+
+      <div class="field" style="margin-top:10px">
+        <label>AI modeli</label>
+        <select id="altModel">
+          <option value="">Asosiy (tavsiya etiladi)</option>
+          <option value="gpt-oss">Muqobil: GPT-OSS 120B (OpenAI)</option>
+        </select>
       </div>
 
       <div class="op-box" id="operatorBox" style="display:none">
@@ -1403,8 +1409,8 @@
     const keyChat = callProxyChat;
     callProxyChat = function (p, signal) {
       const max_tokens = p.message === "hi" ? p.max_tokens : Math.max(4096, p.max_tokens || 0);
-      if (effectiveApiKey()) return keyChat({ ...p, max_tokens }, signal);
-      return askWorker({ type: "chat", message: p.message, history: p.history || [], system: p.system || PERSONAS.uzcreator, images: p.images || [] }, signal);
+      if (effectiveApiKey() && !useAlt(p)) return keyChat({ ...p, max_tokens }, signal);
+      return askWorker({ type: "chat", message: p.message, history: p.history || [], system: p.system || PERSONAS.uzcreator, images: p.images || [], model: useAlt(p) ? "gpt-oss" : undefined }, signal);
     };
 
     let recorder = null, live = false;
@@ -1715,7 +1721,7 @@
       if (/ob[\s-]?havo|harorat|havo qanday|погода|weather/i.test(message)) {
         try { message += "\n\n" + await weatherNote(message); } catch { message += "\n\n[Ob-havo xizmatiga ulanib bo‘lmadi.]"; }
       }
-      if (!effectiveApiKey()) {
+      if (!effectiveApiKey() || useAlt(p)) {
         const rules = vault.plugins.filter(x => x.enabled).map(x => `${x.name}: ${x.rule}`).join("; ");
         system += " Qo‘shimcha ko‘rsatmalar: " + rules;
       }
@@ -1876,101 +1882,7 @@
       return memoryChat({ ...p, system }, signal);
     };
   </script>
-  <script>
-    // Meta MMS Uzbek voice (CC BY-NC 4.0), runs on the device
-    const MMS_CODE = `import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5";
-      let tts;
-      onmessage = async ({ data }) => {
-        try {
-          if (!tts) postMessage({ stage: "Model tayyorlanmoqda..." });
-          tts ||= pipeline("text-to-speech", "davron112/mms-tts-uzb-cyrl-onnx", { dtype: "fp32", progress_callback: p => p.status === "progress" && String(p.file).endsWith(".onnx") && postMessage({ progress: Math.round(p.progress) }) });
-          const model = await tts;
-          let all = [], rate = 16000;
-          postMessage({ stage: "Ovoz yaratilmoqda..." });
-          for (const part of data.parts) { const o = await model(part); all = all.concat(Array.from(o.audio)); rate = o.sampling_rate; }
-          postMessage({ id: data.id, audio: Float32Array.from(all), rate });
-        } catch (e) { tts = null; postMessage({ id: data.id, error: String(e.message || e) }); }
-      };`;
-    let mmsWorker = null, mmsId = 0;
-    const mmsBtn = document.getElementById("mmsBtn"), mmsWaiting = new Map();
-    function mmsRun(parts) {
-      if (!mmsWorker) {
-        mmsWorker = new Worker(URL.createObjectURL(new Blob([MMS_CODE], { type: "text/javascript" })), { type: "module" });
-        mmsWorker.onmessage = ({ data }) => {
-          if ("progress" in data) return mmsBtn.textContent = data.progress < 100 ? `📥 Yuklanmoqda: ${data.progress}%` : "⏳ Model ishga tushirilmoqda...";
-          if (data.stage) return mmsBtn.textContent = "⏳ " + data.stage;
-          const w = mmsWaiting.get(data.id); mmsWaiting.delete(data.id);
-          if (w) data.error ? w.rej(new Error(data.error)) : w.res(data);
-        };
-        mmsWorker.onerror = () => { mmsWaiting.forEach(w => w.rej(new Error("MMS kutubxonasi yuklanmadi"))); mmsWaiting.clear(); mmsWorker = null; };
-      }
-      return new Promise((res, rej) => {
-        const id = ++mmsId;
-        const timer = setTimeout(() => {
-          const stage = mmsBtn.textContent; mmsWorker?.terminate(); mmsWorker = null;
-          mmsWaiting.forEach(w => w.rej(new Error("3 daqiqada tugamadi: " + stage))); mmsWaiting.clear();
-        }, 180000);
-        mmsWaiting.set(id, { res: d => { clearTimeout(timer); mmsReadyText(); res(d); }, rej: e => { clearTimeout(timer); rej(e); } });
-        mmsWorker.postMessage({ id, parts });
-      });
-    }
-    function mmsReadyText() { if (localStorage.getItem("uzc_mms") === "1") mmsBtn.textContent = "✅ MMS ovozi yoqilgan"; }
-    function uzNumber(n) {
-      const ones = ["", "bir", "ikki", "uch", "to‘rt", "besh", "olti", "yetti", "sakkiz", "to‘qqiz"], tens = ["", "o‘n", "yigirma", "o‘ttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "to‘qson"];
-      if (n === 0) return "nol";
-      const under = x => [x >= 100 ? ones[Math.floor(x / 100)] + " yuz" : "", tens[Math.floor(x % 100 / 10)], ones[x % 10]].filter(Boolean).join(" ");
-      return [[1e9, "milliard"], [1e6, "million"], [1e3, "ming"], [1, ""]].map(([v, name]) => { const q = Math.floor(n / v) % 1000; return q ? `${under(q)} ${name}` : ""; }).join(" ").trim();
-    }
-    function toCyrillic(text) {
-      let t = text.toLowerCase().replace(/\d{1,12}/g, d => uzNumber(Number(d))).replace(/['`’ʻʼ‘]/g, "'");
-      const pairs = [["o'", "ў"], ["g'", "ғ"], ["sh", "ш"], ["ch", "ч"], ["yo", "ё"], ["yu", "ю"], ["ya", "я"], ["ye", "е"]];
-      t = t.replace(/yo'/g, "йў").replace(/(^|[^a-zа-яё'])e/g, "$1э");
-      for (const [a, b] of pairs) t = t.split(a).join(b);
-      const from = "abdefghijklmnopqrstuvxyz'", to = "абдефгҳижклмнопқрстувхйзъ";
-      return t.replace(/[a-z']/g, c => to[from.indexOf(c)] || "");
-    }
-    function wavBase64(samples, rate) {
-      const v = new DataView(new ArrayBuffer(44 + samples.length * 2));
-      const str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-      str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, samples.length * 2, true);
-      samples.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
-      let bin = ""; new Uint8Array(v.buffer).forEach(b => bin += String.fromCharCode(b));
-      return btoa(bin);
-    }
-    async function mmsVoice(text, voice) {
-      const parts = toCyrillic(text.slice(0, 600)).match(/[^.!?]{1,200}[.!?]?/g)?.filter(p => /\p{L}/u.test(p));
-      if (!parts) throw new Error("Matn bo‘sh");
-      const r = await mmsRun(parts);
-      if (!(r.audio.reduce((m, x) => Math.max(m, Math.abs(x) || 0), 0) > 0.01)) throw new Error("MMS bo‘sh (jim) ovoz yaratdi");
-      return wavBase64(r.audio, Math.round(r.rate * ({ female: 1.1, male: 0.9, child: 1.28 }[voice] || 1)));
-    }
-    const geminiVoice = fetchVoice;
-    fetchVoice = async function (text, voice) {
-      try { return await geminiVoice(text, voice); }
-      catch (e) {
-        if (localStorage.getItem("uzc_mms") !== "1") throw e;
-        showToast("MMS ovozi tayyorlanmoqda...");
-        return mmsVoice(text, voice);
-      }
-    };
-    const mmsReady = () => mmsBtn.textContent = "✅ MMS ovozi yoqilgan";
-    if (localStorage.getItem("uzc_mms") === "1") mmsReady();
-    setTimeout(() => {
-      const c = navigator.connection;
-      if (localStorage.getItem("uzc_mms") === null && c?.type !== "cellular" && !c?.saveData) mmsBtn.onclick(true);
-    }, 4000);
-    mmsBtn.onclick = async (auto) => {
-      if (localStorage.getItem("uzc_mms") === "1") { localStorage.setItem("uzc_mms", "0"); mmsBtn.textContent = "📥 MMS ovozini yuklash (100+ MB)"; return showToast("MMS o‘chirildi"); }
-      mmsBtn.disabled = true; mmsBtn.textContent = "📥 Yuklanmoqda...";
-      try {
-        const audio = await mmsVoice("Salom, men UzCreator AI man.", vault.voiceProfile);
-        localStorage.setItem("uzc_mms", "1"); mmsReady();
-        if (auto === true) showToast("MMS ovozi yoqildi"); else { stopSpeech(); ttsAudio = wavPlayer(audio); ttsAudio.play().catch(e => showToast(e.message)); }
-      } catch (e) { mmsBtn.textContent = "📥 MMS ovozini yuklash (100+ MB)"; mmsBtn.textContent = "⚠️ " + e.message.slice(0, 90) + " (qayta urinish)"; }
-      finally { mmsBtn.disabled = false; }
-    };
-  </script>
+  
   <script>
     // Web Audio stays unlocked after a tap, even if the voice takes long to prepare
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1992,65 +1904,17 @@
       };
       return player;
     }
-    document.getElementById("mmsTestBtn").onclick = async () => {
-      const btn = document.getElementById("mmsTestBtn");
-      btn.disabled = true; btn.textContent = "⏳ Tayyorlanmoqda...";
-      try {
-        stopSpeech();
-        ttsAudio = wavPlayer(await mmsVoice("Salom, men UzCreator AI man. Ovozimni eshityapsizmi?", vault.voiceProfile));
-        await ttsAudio.play();
-        btn.textContent = "▶ Chalinyapti (media ovozini ko‘taring)";
-      } catch (e) { btn.textContent = "⚠️ " + e.message.slice(0, 100); }
-      finally { btn.disabled = false; }
-    };
+  </script>
+  
+  <script>
+    localStorage.removeItem("uzc_mms");
+    window.caches?.delete("transformers-cache");
   </script>
   <script>
-    let geminiPause = 0;
-    const wholeSpeak = speakText;
-    speakText = async function (raw, voice = vault.voiceProfile) {
-      loadTtsVoices();
-      if (localStorage.getItem("uzc_mms") !== "1" || ttsVoices.some(v => /^uz/i.test(v.lang))) return wholeSpeak(raw, voice);
-      const profile = normalizeVoiceKey(voice);
-      const text = String(raw || "").replace(/```[\s\S]*?```/g, " kod bloki ").replace(/[*#_`~<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
-      if (!text) return;
-      stopSpeech(); const seq = ttsSeq;
-      const play = async audio => {
-        if (seq !== ttsSeq) return;
-        const player = ttsAudio = wavPlayer(audio);
-        const ended = new Promise(res => { player.onended = player.onpause = res; });
-        await player.play(); await ended;
-      };
-      try {
-        showToast("Ovoz tayyorlanmoqda...");
-        if (Date.now() > geminiPause) {
-          let audio = null;
-          try { audio = await geminiVoice(text, profile); } catch { geminiPause = Date.now() + 60000; }
-          if (audio) return await play(audio);
-        }
-        // short first piece so speech starts quickly
-        const pieces = [];
-        for (const sentence of text.match(/[^.!?]+[.!?]*/g) || [text]) {
-          for (const bit of sentence.match(/.{1,100}(\s|$)|.{1,100}/g) || []) {
-            if (!/\p{L}|\d/u.test(bit)) continue;
-            if (pieces.length > 1 && (pieces.at(-1) + bit).length <= 140) pieces[pieces.length - 1] += bit;
-            else pieces.push(bit);
-          }
-        }
-        const make = i => { if (i >= pieces.length) return null; const job = mmsVoice(pieces[i], profile); job.catch(() => {}); return job; };
-        let next = make(0);
-        for (let i = 0; next && seq === ttsSeq; i++) {
-          const audio = await next;
-          if (seq !== ttsSeq) return;
-          next = make(i + 1);
-          await play(audio);
-        }
-      } catch (e) { if (seq === ttsSeq) showToast("Ovoz chiqmadi: " + e.message.slice(0, 80)); }
-    };
-    // warm the model up so the first tap is faster
-    setTimeout(() => {
-      loadTtsVoices();
-      if (localStorage.getItem("uzc_mms") === "1" && !ttsVoices.some(v => /^uz/i.test(v.lang))) mmsVoice("Salom.", "female").catch(() => {});
-    }, 3000);
+    const altModel = document.getElementById("altModel");
+    const useAlt = p => altModel.value === "gpt-oss" && !p.images?.length;
+    try { altModel.value = localStorage.getItem("uzc_model") || ""; } catch {}
+    altModel.onchange = () => { localStorage.setItem("uzc_model", altModel.value); cache.clear(); showToast(altModel.value ? "GPT-OSS tanlandi" : "Asosiy model tanlandi"); };
   </script>
 </body>
 </html>
