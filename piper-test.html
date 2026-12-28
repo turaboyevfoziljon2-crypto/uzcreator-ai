@@ -8,11 +8,12 @@
   body { font-family: system-ui, sans-serif; background: #07131d; color: #f0f9ff; padding: 16px; max-width: 520px; margin: auto; }
   textarea, button { width: 100%; box-sizing: border-box; font-size: 16px; border-radius: 12px; padding: 12px; margin-top: 10px; }
   button { background: #f59e0b; border: 0; font-weight: 700; }
+  #status { white-space: pre-wrap; word-break: break-all; }
   audio { width: 100%; margin-top: 12px; }
 </style>
 </head>
 <body>
-<h3>Piper o‘zbek ovozi sinovi (2)</h3>
+<h3>Piper o‘zbek ovozi sinovi (3)</h3>
 <textarea id="text" rows="3">Assalomu alaykum! Men sizning yordamchingizman.</textarea>
 <button id="go">Gapir</button>
 <p id="status">Birinchi marta ovoz modeli yuklanadi, Wi-Fi tavsiya etiladi.</p>
@@ -22,6 +23,31 @@
   const VOICE = "uz_UZ-cv30fd02-medium";
   const status = document.getElementById("status");
   const button = document.getElementById("go");
+
+  // Qaysi manzil yuklanmaganini bilish uchun
+  let lastFail = "";
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const u = String(input && input.url || input);
+    try {
+      const r = await realFetch(input, init);
+      if (!r.ok) lastFail = "HTTP " + r.status + " " + u;
+      return r;
+    } catch (e) { lastFail = u; throw e; }
+  };
+  async function checkHosts() {
+    const tests = {
+      "jsDelivr": "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/package.json",
+      "cdnjs": "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js",
+      "HuggingFace": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uz/uz_UZ/cv30fd02/medium/uz_UZ-cv30fd02-medium.onnx.json"
+    };
+    let out = "";
+    for (const [name, url] of Object.entries(tests)) {
+      try { const r = await realFetch(url, { cache: "no-store" }); out += name + ": " + (r.ok ? "ishladi" : "HTTP " + r.status) + "\n"; }
+      catch { out += name + ": ULANMADI\n"; }
+    }
+    return out;
+  }
 
   // CDN nusxasidagi ma'lum ikki nosozlik yuklash paytida tuzatiladi
   let piper;
@@ -53,7 +79,9 @@
       status.textContent = "Tayyor. Ovoz chiqmasa, ▶ tugmasini bosing.";
       await player.play().catch(() => {});
     } catch (e) {
-      status.textContent = "Xato: " + e.message;
+      status.textContent = "Xato: " + e.message + "\nManzil: " + (lastFail || "noma’lum") + "\n\nTekshirilmoqda...";
+      const report = await checkHosts();
+      status.textContent = "Xato: " + e.message + "\nManzil: " + (lastFail || "noma’lum") + "\n\n" + report;
     } finally {
       button.disabled = false;
     }
