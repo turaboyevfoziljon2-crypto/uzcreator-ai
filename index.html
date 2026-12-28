@@ -376,7 +376,11 @@
         <label>AI modeli</label>
         <select id="altModel">
           <option value="">Asosiy (tavsiya etiladi)</option>
-          <option value="gpt-oss">Muqobil: GPT-OSS 120B (OpenAI)</option>
+          <option value="gemma">Tejamkor: Gemma 4</option>
+          <option value="mistral">Mistral Small 3.1</option>
+          <option value="llama">Llama 4 Scout</option>
+          <option value="gpt-oss">GPT-OSS 120B (OpenAI)</option>
+          <option value="qwen">Qwen 3.8 27B (limitni tez yeydi)</option>
         </select>
       </div>
 
@@ -1178,7 +1182,7 @@
         const finalText = formatToneResponse(raw, vault.persona);
         clearTimeout(timer);
         document.getElementById("latencyBadge").textContent = `${Math.round(performance.now() - t0)}ms`;
-        aiBody.innerHTML = md(finalText); setCache(cacheKey, { text: raw, ts: Date.now() });
+        await typeWords(aiBody, finalText); setCache(cacheKey, { text: raw, ts: Date.now() });
         if (!op) vault.usedTokens = Math.min(TOKEN_CAP, (Number(vault.usedTokens) || 0) + Math.ceil((promptText.length + finalText.length) / 4));
         ch.messages.push({ role: "ai", text: finalText }); saveVault(); renderDrawer();
         if (vault.autoSpeak) speakText(finalText);
@@ -1411,7 +1415,7 @@
     callProxyChat = function (p, signal) {
       const max_tokens = p.message === "hi" ? p.max_tokens : Math.max(4096, p.max_tokens || 0);
       if (effectiveApiKey() && !useAlt(p)) return keyChat({ ...p, max_tokens }, signal);
-      return askWorker({ type: "chat", message: p.message, history: p.history || [], system: p.system || PERSONAS.uzcreator, images: p.images || [], model: useAlt(p) ? "gpt-oss" : undefined }, signal);
+      return askWorker({ type: "chat", message: p.message, history: p.history || [], system: p.system || PERSONAS.uzcreator, images: p.images || [], model: useAlt(p) ? altModel.value : undefined }, signal);
     };
 
     let recorder = null, live = false;
@@ -1445,7 +1449,7 @@
     async function transcribe(blob) {
       document.getElementById("statusText").textContent = "Matnga aylantirilmoqda...";
       const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
-      return (await askWorker({ type: "stt", audio: url.split(",")[1] })).text;
+      return (await askWorker({ type: "stt", audio: url.split(",")[1], mime: blob.type })).text;
     }
     let micBusy = false;
     voiceBtn.onclick = async () => {
@@ -1824,8 +1828,7 @@
         }
         if (box && out && (done || Date.now() - painted > 80)) {
           const atEnd = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 80;
-          box.innerHTML = md(out); painted = Date.now();
-          if (atEnd) chatEl.scrollTop = chatEl.scrollHeight;
+          feedTyper(box, out); painted = Date.now();
         }
         if (done) return { out, chunks };
       }
@@ -1917,9 +1920,9 @@
   </script>
   <script>
     const altModel = document.getElementById("altModel");
-    const useAlt = p => altModel.value === "gpt-oss" && !p.images?.length;
+    const useAlt = p => !!altModel.value && !p.images?.length;
     try { altModel.value = localStorage.getItem("uzc_model") || ""; } catch {}
-    altModel.onchange = () => { localStorage.setItem("uzc_model", altModel.value); cache.clear(); showToast(altModel.value ? "GPT-OSS tanlandi" : "Asosiy model tanlandi"); };
+    altModel.onchange = () => { localStorage.setItem("uzc_model", altModel.value); cache.clear(); showToast(`${altModel.selectedOptions[0].textContent} tanlandi`); };
   </script>
   <script>
     // direct commands: run immediately, no AI call; contacts stay on this device
@@ -2164,6 +2167,53 @@
       for (let i = 0; i < 600 && live && seq === ttsSeq && deviceSpeaking(); i++) await sleep(150);
       await sleep(250);
     };
+  </script>
+  <style>
+    .think { font-size: 12px; color: var(--muted); animation: blink 1.4s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: .45; } }
+    .typing > :last-child::after { content: "▍"; color: var(--gold); margin-left: 2px; }
+  </style>
+  <script>
+    function paintWords(box) {
+      const words = box.target.split(/(\s+)/);
+      const instant = live || document.hidden;
+      box.shown = instant ? words.length : Math.min(words.length, (box.shown || 0) + Math.max(2, Math.ceil((words.length - (box.shown || 0)) / 60)));
+      const atEnd = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 80;
+      box.innerHTML = md(words.slice(0, box.shown).join(""));
+      if (atEnd) chatEl.scrollTop = chatEl.scrollHeight;
+      return box.shown >= words.length;
+    }
+    function feedTyper(box, text) {
+      box.target = text;
+      if (box.typer) return;
+      box.classList.add("typing");
+      box.typer = setInterval(() => { if (paintWords(box) && box.done) finishTyper(box); }, 45);
+    }
+    function finishTyper(box) {
+      clearInterval(box.typer); box.typer = null; box.classList.remove("typing"); box.done(); box.done = null;
+    }
+    function typeWords(box, text) {
+      return new Promise(resolve => {
+        box.done = resolve; feedTyper(box, text);
+        if (live || document.hidden) { paintWords(box); finishTyper(box); }
+      });
+    }
+    // status lines while the answer is being prepared
+    const THINKING = ["O‘ylayapman", "Qidiryapman", "Izlayapman", "Ko‘rib chiqyapman", "Ma’lumotlarni solishtiryapman", "Javobni yozyapman"];
+    new MutationObserver(() => {
+      const loader = chatEl.querySelector(".wave-loader:not([data-think])");
+      if (!loader) return;
+      loader.dataset.think = "1";
+      const asked = activeChat().messages.at(-1)?.text || "";
+      const steps = /ob[\s-]?havo|harorat/i.test(asked) ? ["Ob-havoni tekshiryapman", ...THINKING.slice(3)] : THINKING;
+      const line = document.createElement("div"); line.className = "think"; line.textContent = steps[0] + "...";
+      loader.appendChild(line);
+      let i = 0;
+      const timer = setInterval(() => {
+        if (!line.isConnected) return clearInterval(timer);
+        line.textContent = steps[i = Math.min(i + 1, steps.length - 1)] + "...";
+      }, 1300);
+    }).observe(chatEl, { childList: true, subtree: true });
   </script>
 </body>
 </html>
