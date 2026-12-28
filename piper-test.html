@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<h3>Piper o‘zbek ovozi sinovi</h3>
+<h3>Piper o‘zbek ovozi sinovi (2)</h3>
 <textarea id="text" rows="3">Assalomu alaykum! Men sizning yordamchingizman.</textarea>
 <button id="go">Gapir</button>
 <p id="status">Birinchi marta ovoz modeli yuklanadi, Wi-Fi tavsiya etiladi.</p>
@@ -23,13 +23,27 @@
   const status = document.getElementById("status");
   const button = document.getElementById("go");
 
+  // CDN nusxasidagi ma'lum ikki nosozlik yuklash paytida tuzatiladi
+  let piper;
+  async function loadPiper() {
+    if (piper) return piper;
+    const url = "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm";
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Kutubxona yuklanmadi: HTTP " + res.status);
+    const code = (await res.text())
+      .replaceAll('"/npm/', '"https://cdn.jsdelivr.net/npm/')
+      .replaceAll("onnxruntime-web/1.18.0", "onnxruntime-web/1.27.0");
+    piper = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+    return piper;
+  }
+
   button.onclick = async () => {
     const text = document.getElementById("text").value.trim();
     if (!text) return;
     button.disabled = true;
     status.textContent = "Tayyorlanmoqda...";
     try {
-      const tts = await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm");
+      const tts = await loadPiper();
       tts.PATH_MAP[VOICE] = "uz/uz_UZ/cv30fd02/medium/" + VOICE + ".onnx";
       const wav = await tts.predict({ text, voiceId: VOICE }, p => {
         if (p.total) status.textContent = "Yuklanmoqda: " + Math.round(p.loaded * 100 / p.total) + "%";
