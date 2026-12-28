@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piper o‘zbek ovozi sinovi</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #07131d; color: #f0f9ff; padding: 16px; max-width: 520px; margin: auto; }
+  textarea, button { width: 100%; box-sizing: border-box; font-size: 16px; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  button { background: #f59e0b; border: 0; font-weight: 700; }
+  audio { width: 100%; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h3>Piper o‘zbek ovozi sinovi</h3>
+<textarea id="text" rows="3">Assalomu alaykum! Men sizning yordamchingizman.</textarea>
+<button id="go">Gapir</button>
+<p id="status">Birinchi marta ovoz modeli yuklanadi, Wi-Fi tavsiya etiladi.</p>
+<audio id="player" controls></audio>
+
+<script type="module">
+  const VOICE = "uz_UZ-cv30fd02-medium";
+  const status = document.getElementById("status");
+  const button = document.getElementById("go");
+
+  button.onclick = async () => {
+    const text = document.getElementById("text").value.trim();
+    if (!text) return;
+    button.disabled = true;
+    status.textContent = "Tayyorlanmoqda...";
+    try {
+      const tts = await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm");
+      tts.PATH_MAP[VOICE] = "uz/uz_UZ/cv30fd02/medium/" + VOICE + ".onnx";
+      const wav = await tts.predict({ text, voiceId: VOICE }, p => {
+        if (p.total) status.textContent = "Yuklanmoqda: " + Math.round(p.loaded * 100 / p.total) + "%";
+      });
+      const player = document.getElementById("player");
+      player.src = URL.createObjectURL(wav);
+      status.textContent = "Tayyor. Ovoz chiqmasa, ▶ tugmasini bosing.";
+      await player.play().catch(() => {});
+    } catch (e) {
+      status.textContent = "Xato: " + e.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
+</body>
+</html>
