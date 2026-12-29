@@ -2284,12 +2284,18 @@
       return btoa(bin);
     }
     // one model voice; pitch gives the three profiles (0.058 is about a semitone)
-    const PITCH = { female: 0.06, male: -0.23, child: 0.33 };
+    const PITCH = { female: 0, male: -0.12, child: 0.16 };
     async function ovozVoice(text, profile) {
-      const audio = await ovozRun(text.replace(/\p{Extended_Pictographic}/gu, ""), PITCH[profile] ?? 0);
+      const clean = text.replace(/[^\p{L}\p{N}\s.,!?:;'‘’ʻʼ`"()%+-]/gu, " ").replace(/\s+([.,!?])/g, "$1").replace(/([.!?])(?:\s*[.!?,:;-])+/g, "$1").replace(/\s+/g, " ").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+      let audio = new Float32Array(0);
+      if (/[\p{L}\p{N}]/u.test(clean)) {
+        try { audio = await ovozRun(clean, PITCH[profile] ?? 0); }
+        catch (e) { if (!/pronounce/i.test(e.message)) throw e; }
+      }
       if (!audio.length) return toWav(new Float32Array(2400), 24000);
-      window.ovozOk = true; ovozStatus.textContent = "✅ Limitsiz o‘zbek ovozi tayyor";
-      return toWav(audio, 24000);
+      window.ovozOk = true; ovozStatus.textContent = "✅ Limitsiz o‘zbek ovozi tayyor (v4)";
+      const peak = audio.reduce((m, x) => Math.max(m, Math.abs(x) || 0), 0);
+      return toWav(peak > 0.001 ? audio.map(x => (x || 0) * 0.89 / peak) : audio, 24000);
     }
     const onlineVoice = fetchVoice;
     let onlineOffUntil = 0;
