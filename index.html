@@ -303,6 +303,7 @@
           <button class="chip" data-voice="male" type="button">🧔 Erkak</button>
           <button class="chip active" data-voice="female" type="button">👩 Ayol</button>
           <button class="chip" id="autoSpeakToggle" type="button">Avto o‘qish: OFF</button>
+          <span id="ovozStatus" style="font-size:11px;color:var(--muted)"></span>
           <button class="chip" id="snowToggleBtn" type="button">❄ Qor: ON</button>
         </div>
       </div>
@@ -1690,7 +1691,7 @@
     speakText = async function (raw, voice = vault.voiceProfile) {
       loadTtsVoices();
       const uz = ttsVoices.find(v => /^uz/i.test(v.lang));
-      if (!uz) return cloudSpeak(raw, voice);
+      if (!uz || window.ovozOk) return cloudSpeak(raw, voice);
       stopSpeech();
       const seq = ttsSeq, cfg = TTS_PROFILES[normalizeVoiceKey(voice)];
       for (const part of String(raw || "").replace(/[*#_`~]/g, "").slice(0, 3000).match(/[\s\S]{1,180}(\s|$)|[\s\S]{1,180}/g) || []) {
@@ -2214,6 +2215,97 @@
         line.textContent = steps[i = Math.min(i + 1, steps.length - 1)] + "...";
       }, 1300);
     }).observe(chatEl, { childList: true, subtree: true });
+  </script>
+  <script>
+    // Ovoz TTS v1 (OvozAI, Apache-2.0): free unlimited Uzbek voice that runs on the device
+    const OVOZ_CODE = `
+      const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+      const HF = "https://huggingface.co/ali10x/ovoz-tts-v1/resolve/main/";
+      async function file(name) {
+        const cache = await caches.open("ovoz-tts-v1").catch(() => null);
+        let res = await cache?.match(HF + name);
+        if (!res) {
+          res = await fetch(HF + name);
+          if (!res.ok) throw new Error(name + ": HTTP " + res.status);
+          await cache?.put(HF + name, res.clone()).catch(() => {});
+        }
+        return res;
+      }
+      let ready;
+      async function load() {
+        const ort = await import(ORT + "ort.wasm.bundle.min.mjs");
+        ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = ORT;
+        const code = await (await file("uz-frontend.mjs")).text();
+        const front = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+        const session = await ort.InferenceSession.create(new Uint8Array(await (await file("ovoz-tts-v1.onnx")).arrayBuffer()));
+        return { ort, front, session };
+      }
+      onmessage = async ({ data }) => {
+        try {
+          ready ||= load();
+          const { ort, front, session } = await ready;
+          const int64 = v => new ort.Tensor("int64", BigInt64Array.from(v, BigInt), [1, v.length]);
+          const float = v => new ort.Tensor("float32", Float32Array.of(v), [1]);
+          const parts = [];
+          for (const sentence of front.splitSentences(data.text)) {
+            const { ids, stress } = front.phonemize(sentence);
+            if (!ids.length) continue;
+            const { audio } = await session.run({ tokens: int64(ids), stress: int64(stress), voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]), speed: float(1), pitch_shift: float(data.pitch), pitch_range: float(1) });
+            parts.push(audio.data.slice(), new Float32Array(3600));
+          }
+          const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+          let at = 0; for (const p of parts) { all.set(p, at); at += p.length; }
+          postMessage({ id: data.id, audio: all });
+        } catch (e) { ready = null; postMessage({ id: data.id, error: String(e.message || e) }); }
+      };`;
+    let ovozWorker = null, ovozId = 0;
+    const ovozWaiting = new Map(), ovozStatus = document.getElementById("ovozStatus");
+    function ovozRun(text, pitch) {
+      if (!ovozWorker) {
+        ovozWorker = new Worker(URL.createObjectURL(new Blob([OVOZ_CODE], { type: "text/javascript" })), { type: "module" });
+        ovozWorker.onmessage = ({ data }) => { const w = ovozWaiting.get(data.id); ovozWaiting.delete(data.id); if (w) data.error ? w.rej(new Error(data.error)) : w.res(data.audio); };
+        ovozWorker.onerror = () => { ovozWaiting.forEach(w => w.rej(new Error("ovoz kutubxonasi yuklanmadi"))); ovozWaiting.clear(); ovozWorker = null; };
+      }
+      return new Promise((res, rej) => {
+        const id = ++ovozId, timer = setTimeout(() => { ovozWaiting.delete(id); rej(new Error("juda uzoq yuklandi")); }, 90000);
+        ovozWaiting.set(id, { res: a => { clearTimeout(timer); res(a); }, rej: e => { clearTimeout(timer); rej(e); } });
+        ovozWorker.postMessage({ id, text, pitch });
+      });
+    }
+    function toWav(samples, rate) {
+      const v = new DataView(new ArrayBuffer(44 + samples.length * 2));
+      const str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, samples.length * 2, true);
+      samples.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+      let bin = ""; const bytes = new Uint8Array(v.buffer);
+      for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+      return btoa(bin);
+    }
+    // one model voice; pitch gives the three profiles (0.058 is about a semitone)
+    const PITCH = { female: 0.06, male: -0.23, child: 0.33 };
+    async function ovozVoice(text, profile) {
+      const audio = await ovozRun(text.replace(/\p{Extended_Pictographic}/gu, ""), PITCH[profile] ?? 0);
+      if (!audio.length) throw new Error("bo‘sh ovoz");
+      window.ovozOk = true; ovozStatus.textContent = "✅ Limitsiz o‘zbek ovozi tayyor";
+      return toWav(audio, 24000);
+    }
+    const onlineVoice = fetchVoice;
+    let onlineOffUntil = 0;
+    fetchVoice = async function (text, voice) {
+      if (Date.now() > onlineOffUntil) {
+        try { return await onlineVoice(text, voice); }
+        catch { onlineOffUntil = Date.now() + 10 * 60000; }
+      }
+      try { return await ovozVoice(text, voice); }
+      catch (e) { ovozStatus.textContent = "⚠️ Limitsiz ovoz: " + e.message.slice(0, 80); showToast(ovozStatus.textContent); throw e; }
+    };
+    // download it in advance so it is ready the moment the Gemini limit ends
+    setTimeout(() => {
+      if (navigator.connection?.saveData) return;
+      ovozStatus.textContent = "Limitsiz ovoz yuklanmoqda...";
+      ovozVoice("Salom.", "female").catch(e => ovozStatus.textContent = "⚠️ Limitsiz ovoz: " + e.message.slice(0, 80));
+    }, 4000);
   </script>
 </body>
 </html>
