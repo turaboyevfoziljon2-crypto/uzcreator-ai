@@ -2242,13 +2242,14 @@
       }
       onmessage = async ({ data }) => {
         try {
-          ready ||= load();
+          ready ||= load().catch(e => { ready = null; throw e; });
           const { ort, front, session } = await ready;
           const int64 = v => new ort.Tensor("int64", BigInt64Array.from(v, BigInt), [1, v.length]);
           const float = v => new ort.Tensor("float32", Float32Array.of(v), [1]);
           const parts = [];
           for (const sentence of front.splitSentences(data.text)) {
-            const { ids, stress } = front.phonemize(sentence);
+            let ids, stress;
+            try { ({ ids, stress } = front.phonemize(sentence)); } catch { continue; }
             if (!ids.length) continue;
             const { audio } = await session.run({ tokens: int64(ids), stress: int64(stress), voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]), speed: float(1), pitch_shift: float(data.pitch), pitch_range: float(1) });
             parts.push(audio.data.slice(), new Float32Array(3600));
@@ -2256,7 +2257,7 @@
           const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
           let at = 0; for (const p of parts) { all.set(p, at); at += p.length; }
           postMessage({ id: data.id, audio: all });
-        } catch (e) { ready = null; postMessage({ id: data.id, error: String(e.message || e) }); }
+        } catch (e) { postMessage({ id: data.id, error: String(e.message || e) }); }
       };`;
     let ovozWorker = null, ovozId = 0;
     const ovozWaiting = new Map(), ovozStatus = document.getElementById("ovozStatus");
@@ -2286,7 +2287,7 @@
     const PITCH = { female: 0.06, male: -0.23, child: 0.33 };
     async function ovozVoice(text, profile) {
       const audio = await ovozRun(text.replace(/\p{Extended_Pictographic}/gu, ""), PITCH[profile] ?? 0);
-      if (!audio.length) throw new Error("bo‘sh ovoz");
+      if (!audio.length) return toWav(new Float32Array(2400), 24000);
       window.ovozOk = true; ovozStatus.textContent = "✅ Limitsiz o‘zbek ovozi tayyor";
       return toWav(audio, 24000);
     }
