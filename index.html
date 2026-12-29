@@ -2314,5 +2314,27 @@
       ovozVoice("Salom.", "female").catch(e => ovozStatus.textContent = "⚠️ Limitsiz ovoz: " + e.message.slice(0, 80));
     }, 4000);
   </script>
+  <script>
+    // Aisha AI (voice "Gulnoza") for the female profile; the older voices stay as fallbacks
+    const olderVoice = fetchVoice;
+    let aishaOffUntil = 0;
+    fetchVoice = async function (text, voice) {
+      if (voice === "female" && Date.now() > aishaOffUntil) {
+        const key = "tts:aisha:" + text;
+        const saved = await idb("readonly", st => st.get(key)).catch(() => null);
+        if (saved) return saved;
+        try {
+          const audio = (await askWorker({ type: "tts_aisha", text: text.replace(/\p{Extended_Pictographic}/gu, "") })).audio;
+          idb("readwrite", st => st.put(audio, key)).catch(() => {});
+          ovozStatus.textContent = "✅ Ayol ovozi: Aisha AI";
+          return audio;
+        } catch (e) {
+          aishaOffUntil = Date.now() + 5 * 60000;
+          ovozStatus.textContent = "⚠️ " + e.message.slice(0, 80) + ". Boshqa ovoz ishlatilyapti.";
+        }
+      }
+      return olderVoice(text, voice);
+    };
+  </script>
 </body>
 </html>
