@@ -2,5 +2,8 @@
   "name": "uzcreator-ai",
   "private": true,
   "type": "module",
-  "dependencies": { "@google/genai": "^1.0.0" }
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "msedge-tts": "^2.0.0"
+  }
 }
