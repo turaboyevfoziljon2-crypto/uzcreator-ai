@@ -1,3 +1,4 @@
+// Har bir IP uchun oddiy so'rov cheklovi (server xotirasida saqlanadi)
 const hits = new Map();
 
 export function limited(req, res, name, max, windowMs = 60000) {
